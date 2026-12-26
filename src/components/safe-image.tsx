@@ -5,18 +5,17 @@ import { useCallback, useState } from "react"
 
 // 已知托管在 CDN 上的远程图域名（与 next.config.ts remotePatterns 对齐）。
 // 这些 CDN 本身已做图片优化，Next 在应用服务器上二次编码 AVIF 是弱机上最贵开销，
-// 故对它们直出（unoptimized）跳过应用服务器编码；仅本地 /uploads 走 Next 优化。
+// 故对它们直出（unoptimized）跳过应用服务器编码；仅本地 /uploads 与「原图偏大且
+// 需要按显示尺寸缩小」的外部图（VNDB）走 Next 优化。
 //
-// 注：VNDB 图床（static/t/s.vndb.org）曾尝试走 Next 优化以缩小原图，但 VNDB 会拦截
-// 服务端抓取导致 /_next/image 返回 500，SafeImage 虽会降级直连却多一次失败请求与
-// 控制台噪声，属负优化，故放回直出集合与其余 CDN 同策略。副站图片提速的真正瓶颈是
-// VNDB 原图大且无服务端缓存，需另建服务端图片代理才能根治。
+// VNDB（t/static/s.vndb.org）：原图 170-800KB，而副站列表封面仅显示 62px，
+// 直出等于每行下载数倍于显示需求的字节，是页面加载时间的大头（实测作品库首页
+// 24 张封面 ≈ 2.6MB）。已实测 t.vndb.org 可被 Next 优化器抓取并缩放（旧注释中
+// 「VNDB 拦截服务端抓取导致 500」的记录已失效），故移出直出集合，改走 /_next/image
+// 按尺寸缩放（最坏情况优化器失败仍有 SafeImage 降级直连兜底）。
 const REMOTE_CDN_HOSTS = new Set([
   "utfs.io",
   "uploadthing.com",
-  "static.vndb.org",
-  "t.vndb.org",
-  "s.vndb.org",
   "shared.cdn.queniuqe.com",
   "media.st.dl.eccdnx.com",
   "shared.cloudflare.steamstatic.com",

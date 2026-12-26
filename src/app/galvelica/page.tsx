@@ -90,7 +90,7 @@ export default async function GalvelicaHome() {
         {daily && (
           <a href={daily.href} className="galvelica-daily">
             <span className="galvelica-daily-spine" aria-hidden />
-            <GalvelicaCover src={daily.coverImage} alt={daily.title} size="lg" />
+            <GalvelicaCover src={daily.coverImage} alt={daily.title} size="lg" priority />
             <span className="galvelica-daily-body">
               <GalvelicaEyebrow text={`今日偶遇 ${monthDay}`} />
               <h3 className="galvelica-daily-title">{daily.title}</h3>
