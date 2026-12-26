@@ -48,12 +48,12 @@ export function HomeGameTrack({ games, title, viewAllHref = "/games", viewAllLab
     <section>
       {/* Header */}
       <div className="flex items-center justify-between mb-3 px-3 sm:px-6 lg:px-8">
-        <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground/60 flex-shrink-0">
+        <h2 className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground/60 flex-shrink-0">
           {title}
         </h2>
         <div className="flex items-center gap-3">
           {viewAllHref && (
-            <Link href={viewAllHref} className="text-[11px] text-muted-foreground/60 transition-colors hover:text-foreground/80 flex-shrink-0">
+            <Link href={viewAllHref} className="text-xs text-muted-foreground/60 transition-colors hover:text-foreground/80 flex-shrink-0">
               {viewAllLabel}
             </Link>
           )}

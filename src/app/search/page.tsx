@@ -201,7 +201,7 @@ async function SearchResults({
         view={view ?? "grid"}
         activeFilters={activeFilters}
       />
-      <div className="mt-4">
+      <div className="mt-3 md:mt-4">
         {view === "list" ? (
           <div className="flex flex-col gap-2">
             {games.map((game) => (
@@ -267,7 +267,8 @@ export default async function SearchPage({
   const page = Math.max(1, parseInt(sp.page || "1"))
 
   return (
-    <div className="space-y-5">
+    // 移动端间距收紧：筛选条高度降低后，结果首行整体上移（T22-5）
+    <div className="space-y-4 md:space-y-5">
       {/* 搜索框 */}
       <SearchBar defaultValue={q} />
 

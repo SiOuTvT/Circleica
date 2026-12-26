@@ -246,6 +246,11 @@ scripts/_*.mjs
 *.dump
 *.sql.gz
 /data/
+# 根目录数据库导出（如 circleica_data.sql，曾误提交 75MB，禁止再进库；
+# 仅锚定仓库根目录，不影响 prisma/migrations/**/*.sql 迁移文件）
+/circleica_data.sql
+/_*.sql
+/*.sql
 
 # 部署状态（.deploy-state：仅镜像标签/git 信息，机器本地，不入库）
 /.deploy-state

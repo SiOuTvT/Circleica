@@ -299,7 +299,7 @@ export default async function GameDetailPage({
 
           {/* ④ 资源标签行：眉标固定不随滚动，pill 单行横滑（右缘渐隐） */}
           <div className="flex items-center gap-2.5">
-            <span className="shrink-0 text-[11px] text-muted-foreground">资源标签</span>
+            <span className="shrink-0 text-xs text-muted-foreground">资源标签</span>
             <TagRow className="min-w-0 flex-1" singleLine>
               {/* SFW/NSFW 标识 — 语义色令牌 */}
               <Tag scale="detail" color={game.isNsfw ? "var(--color-error)" : "var(--color-info)"} className="shrink-0">
@@ -372,6 +372,7 @@ export default async function GameDetailPage({
             status={game.status}
             resourceTagColor={resourceTagColor}
             publisherId={game.publisher?.id}
+            resourceCount={game.resources.length}
           />
       </div>
 

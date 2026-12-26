@@ -290,9 +290,9 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicItem[] }) {
                   className="rounded-lg border-2 border-input bg-transparent px-2 py-2 text-xs text-muted-foreground outline-none transition-[color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,border-radius] duration-300 ease-out focus:rounded-none focus:border-primary" />
                 <div className="flex justify-end gap-2">
                   <button onClick={() => saveEdit(m.id)}
-                    className="rounded-md bg-primary px-3 py-1.5 text-[11px] font-medium text-primary-foreground hover:opacity-90">保存</button>
+                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90">保存</button>
                   <button onClick={() => setEditingId(null)}
-                    className="rounded-md bg-secondary px-3 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground">取消</button>
+                    className="rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">取消</button>
                 </div>
               </div>
             ) : null
@@ -331,7 +331,7 @@ export function MusicManager({ initialMusic }: { initialMusic: MusicItem[] }) {
               label: "状态",
               width: "96px",
               render: (m) => (
-                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium leading-none ${m.isActive ? "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20" : "bg-muted text-muted-foreground ring-1 ring-border"}`}>
+                <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium leading-none ${m.isActive ? "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20" : "bg-muted text-muted-foreground ring-1 ring-border"}`}>
                   {m.isActive ? "播放中" : "已停用"}
                 </span>
               ),

@@ -533,7 +533,7 @@ export function AddResourceDialog({
               >
                 <div className="flex items-center justify-between gap-3">
                   {entries.length > 1 && (
-                    <span className="text-[11px] font-medium text-muted-foreground">分流 {index + 1}</span>
+                    <span className="text-xs font-medium text-muted-foreground">分流 {index + 1}</span>
                   )}
                   {entries.length > 1 && (
                     <button

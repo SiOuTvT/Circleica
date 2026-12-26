@@ -56,7 +56,7 @@ export function HomeFeaturedGames({ games }: HomeFeaturedGamesProps) {
       {/* Label */}
       <div className="flex items-center gap-3 mb-3">
         <span className="h-px flex-1 bg-border/40" />
-        <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-muted-foreground/60 flex-shrink-0">
+        <p className="text-xs font-medium uppercase tracking-[0.25em] text-muted-foreground/60 flex-shrink-0">
           Featured
         </p>
         <span className="h-px flex-1 bg-border/40" />
@@ -100,7 +100,7 @@ export function HomeFeaturedGames({ games }: HomeFeaturedGamesProps) {
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
               {/* 标题 */}
               <div className="absolute inset-x-0 bottom-0 z-[2] p-2">
-                <h3 className="text-[11px] sm:text-xs font-bold text-white leading-snug line-clamp-1 drop-shadow-md">
+                <h3 className="text-xs font-bold text-white leading-snug line-clamp-1 drop-shadow-md">
                   {game.title}
                 </h3>
               </div>
@@ -145,7 +145,7 @@ export function HomeFeaturedGames({ games }: HomeFeaturedGamesProps) {
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
               <div className="absolute inset-x-0 bottom-0 z-[2] p-2">
-                <h3 className="text-[11px] sm:text-xs font-bold text-white leading-snug line-clamp-1 drop-shadow-md">
+                <h3 className="text-xs font-bold text-white leading-snug line-clamp-1 drop-shadow-md">
                   {game.title}
                 </h3>
               </div>

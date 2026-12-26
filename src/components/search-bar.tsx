@@ -124,7 +124,8 @@ export function SearchBar({ defaultValue = "" }: { defaultValue?: string }) {
   return (
     <div ref={wrapperRef} className="relative">
       <form onSubmit={handleSubmit}>
-        <div className="flex items-center gap-3 rounded-2xl border-2 border-input bg-transparent px-5 py-4 transition-[color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,border-radius] duration-300 ease-out focus-within:rounded-none focus-within:border-primary">
+        {/* 移动端压低高度（py-3）：筛选条占位降低，结果首行更高可见；sm 起恢复原观感 */}
+        <div className="flex items-center gap-3 rounded-2xl border-2 border-input bg-transparent px-4 py-3 sm:px-5 sm:py-4 transition-[color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,border-radius] duration-300 ease-out focus-within:rounded-none focus-within:border-primary">
           <Search className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.5} />
           <input
             ref={inputRef}

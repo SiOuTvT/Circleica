@@ -48,7 +48,7 @@ export default function AdminError({
             : "可以重试。"}
         </p>
         {error.digest && (
-          <code className="num-tab select-all rounded-md bg-secondary px-3 py-2 font-mono text-[11px] text-muted-foreground">
+          <code className="num-tab select-all rounded-md bg-secondary px-3 py-2 font-mono text-xs text-muted-foreground">
             {error.digest}
           </code>
         )}

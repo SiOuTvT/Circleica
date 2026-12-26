@@ -146,7 +146,7 @@ const ResourceCard = memo(function ResourceCard({
           <h3 className="text-base font-bold text-foreground">
             {resource.resourceName || "未命名资源"}
           </h3>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             <Link
               href={`/user/${resource.userId}`}
               className="text-primary transition-opacity hover:opacity-80"
@@ -159,7 +159,7 @@ const ResourceCard = memo(function ResourceCard({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-0.5">
           <span className="text-[15px] font-bold tabular-nums text-foreground">{sizeLabel}</span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {resource.entries.length} 个分流，下载 {downloadTotal}
           </span>
           {/* 编辑 / 删除：28x28 图标按钮，跟在体积信息下面，不再单独占一整行 */}
@@ -221,7 +221,7 @@ const ResourceCard = memo(function ResourceCard({
       <div className="flex flex-col border-t border-border pt-2">
         {shownEntries.map((entry, i) => (
           <div key={i} className="flex items-center gap-3 border-b border-border/50 py-2.5 last:border-b-0">
-            <span className="w-[76px] shrink-0 truncate text-[12.5px] font-semibold text-foreground">
+            <span className="w-[76px] shrink-0 truncate text-sm font-semibold text-foreground">
               {sourceLabel(entry.url)}
             </span>
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">

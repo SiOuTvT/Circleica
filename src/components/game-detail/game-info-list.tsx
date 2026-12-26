@@ -159,7 +159,7 @@ export function GameInfoList({ data, showTitle = false }: { data: GameInfoData; 
                   href={`/credits/studio/${encodeURIComponent(s.slug ?? s.normalized)}`}
                   className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary transition-opacity hover:opacity-80"
                 >
-                  {lab ? <span className="mr-1.5 text-[11px] font-medium text-muted-foreground">{lab}</span> : null}
+                  {lab ? <span className="mr-1.5 text-xs font-medium text-muted-foreground">{lab}</span> : null}
                   {s.name}
                   <ExternalLink className="h-3 w-3" strokeWidth={2} />
                 </a>

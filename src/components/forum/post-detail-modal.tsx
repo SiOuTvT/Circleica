@@ -259,7 +259,7 @@ function PostDetailModalInner({
               <UserAvatar user={post.user} size={32} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground">{post.user.username}</p>
-                <p className="text-[11px] md:text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-3">
+                <p className="text-xs md:text-xs text-muted-foreground flex flex-wrap items-center gap-x-3">
                   <span>{timeAgo(post.createdAt)}</span>
                   {post.updatedAt !== post.createdAt && <span>(已编辑)</span>}
                   {post.viewCount != null && <span>浏览 {post.viewCount}</span>}
@@ -322,8 +322,8 @@ function PostDetailModalInner({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
                       <span className="text-xs font-medium text-foreground">{c.user.username}</span>
-                      <span className="text-[11px] md:text-[11px] text-muted-foreground">{timeAgo(c.createdAt)}</span>
-                      {c.updatedAt && c.updatedAt !== c.createdAt && <span className="text-[11px] md:text-[11px] text-muted-foreground/70">已编辑</span>}
+                      <span className="text-xs md:text-xs text-muted-foreground">{timeAgo(c.createdAt)}</span>
+                      {c.updatedAt && c.updatedAt !== c.createdAt && <span className="text-xs md:text-xs text-muted-foreground/70">已编辑</span>}
                     </div>
                     {editingComment === c.id ? (
                       <div className="space-y-2">
@@ -331,9 +331,9 @@ function PostDetailModalInner({
                           className="w-full rounded-lg border-2 border-input bg-transparent px-3 py-2.5 text-xs text-foreground outline-none transition-[color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,border-radius] duration-300 ease-out focus:rounded-none focus:border-primary" />
                         <div className="flex gap-2">
                           <button onClick={() => submitEditComment(c.id)}
-                            className="inline-flex min-h-7 items-center justify-center rounded-lg bg-primary px-2.5 py-1 text-[11px] md:text-[11px] font-medium text-primary-foreground hover:opacity-90">保存</button>
+                            className="inline-flex min-h-7 items-center justify-center rounded-lg bg-primary px-2.5 py-1 text-xs md:text-xs font-medium text-primary-foreground hover:opacity-90">保存</button>
                           <button onClick={() => setEditingComment(null)}
-                            className="inline-flex min-h-7 items-center justify-center rounded-lg bg-secondary px-2.5 py-1 text-[11px] md:text-[11px] font-medium text-muted-foreground hover:text-foreground">取消</button>
+                            className="inline-flex min-h-7 items-center justify-center rounded-lg bg-secondary px-2.5 py-1 text-xs md:text-xs font-medium text-muted-foreground hover:text-foreground">取消</button>
                         </div>
                       </div>
                     ) : (

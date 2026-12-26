@@ -52,7 +52,7 @@ export function FeaturedGameHero({ game, description: _description }: FeaturedGa
 
         {/* 信息区 */}
         <div className="flex flex-1 flex-col justify-center gap-2 px-3.5 py-3 sm:px-4 sm:py-3">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
             精选推荐
           </p>
           <h2 className="text-[15px] font-semibold leading-snug text-foreground line-clamp-2">
@@ -64,7 +64,7 @@ export function FeaturedGameHero({ game, description: _description }: FeaturedGa
               {tags.map((tag, i) => (
                 <span
                   key={i}
-                  className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                  className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
                 >
                   {tag.name}
                 </span>

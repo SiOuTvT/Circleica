@@ -122,7 +122,7 @@ export function AdminDataTable<T>({
               {selectable && (
                 <th
                   scope="col"
-                  className="w-10 whitespace-nowrap border-b border-border bg-card px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-[11px]"
+                  className="w-10 whitespace-nowrap border-b border-border bg-card px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:text-xs"
                 >
                   <input
                     type="checkbox"
@@ -141,7 +141,7 @@ export function AdminDataTable<T>({
                   className={cn(
                     // 显式任意值 + md 变体：text-micro/text-xs 会被 cn() 的 tailwind-merge
                     // 判成 text-color 组、被同串里的 text-muted-foreground 顶掉（论坛徽标同坑）
-                    "whitespace-nowrap border-b border-border bg-card px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:text-[11px]",
+                    "whitespace-nowrap border-b border-border bg-card px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:text-xs",
                     (c.align === "right" || (c.numeric && c.align !== "left")) ? "text-right" : "text-left",
                     c.headerClassName,
                   )}

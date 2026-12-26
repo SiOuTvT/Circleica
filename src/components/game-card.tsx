@@ -215,7 +215,7 @@ export const GameCard = memo(function GameCard({
         )}
         {/* 无标签卡的结构化第二行：状态/更新日期，填平标题与贴底统计之间的大空洞 */}
         {hasMetaLine && (
-          <div className="game-card-meta mt-5 flex flex-shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-[11px] text-muted-foreground/80">
+          <div className="game-card-meta mt-5 flex flex-shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs text-muted-foreground/80">
             {metaBits.map((bit, i) => (
               <span key={`m-${i}`}>{bit}</span>
             ))}

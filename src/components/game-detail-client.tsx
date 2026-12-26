@@ -82,6 +82,7 @@ export default function GameDetailClient({
   status,
   resourceTagColor,
   publisherId,
+  resourceCount = 0,
 }: {
   description: string
   allDescriptions?: { lang: string; label: string; text: string }[]
@@ -108,6 +109,8 @@ export default function GameDetailClient({
   status?: string
   resourceTagColor?: string
   publisherId?: string
+  /** 资源数（服务端直出，简介 tab 的跳转锚点计数用；进入资源 tab 后仍以 API 回报为准） */
+  resourceCount?: number
 }) {
   const { data: session } = useSession()
   // A-8：个性化身份改由客户端 session 提供（页面已走 Data Cache），不进入缓存键。
@@ -125,8 +128,8 @@ export default function GameDetailClient({
   const [fav, setFav] = useState(false)
   const [favCnt, setFavCnt] = useState(favCount)
   const [commentCnt, setCommentCnt] = useState(comments.length)
-  // 资源数由 ResourceTab 加载完成后回报（tab 上的计数用，不额外发请求）
-  const [resourceCnt, setResourceCnt] = useState(0)
+  // 资源数：服务端直出初值（简介 tab 的锚点计数），进入资源 tab 后由 ResourceTab 回报精确值
+  const [resourceCnt, setResourceCnt] = useState(resourceCount)
   // 右栏槽位内容：资源 tab 由 ResourceTab 回报，评论 tab 由 CommentSection 回报
   const [resourceRail, setResourceRail] = useState<ResourceRailData>({ activities: [], stats: [] })
   const [commentOverview, setCommentOverview] = useState<OverviewRow[]>([])
@@ -297,7 +300,7 @@ export default function GameDetailClient({
                 {/* 计数：0 也显示，用 11px muted 文本，不做色块 badge。
                     与 tab 名之间加「·」分隔，避免计数黏在 tab 名上读成「资源0」 */}
                 {t.key !== "intro" && (
-                  <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
+                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                     · {t.key === "resource" ? resourceCnt : commentCnt}
                   </span>
                 )}
@@ -320,6 +323,14 @@ export default function GameDetailClient({
                   gameTags={gameTags}
                   screenshots={screenshots}
                   gameTitle={gameTitle}
+                  resourceCount={resourceCnt}
+                  onJumpToResources={() => {
+                    // 复用既有事件链路切 tab（与下载按钮一致），随后滚动到资源面板
+                    window.dispatchEvent(new CustomEvent("game-detail-switch-tab", { detail: "resource" }))
+                    setTimeout(() => {
+                      document.getElementById("tabpanel-resource")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                    }, 260)
+                  }}
                 />
                 {/* 评分 — 移动端（右栏槽位在窄屏排在下方，这里保持跟随简介内容） */}
                 <div className="mt-3 rounded-2xl bg-card p-4 ring-1 ring-border lg:hidden">

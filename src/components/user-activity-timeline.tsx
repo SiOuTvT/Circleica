@@ -61,7 +61,7 @@ function ActivityRow({ item, last }: { item: ActivityItemData; last: boolean }) 
           </div>
           <p className="mt-0.5 truncate text-sm font-semibold text-foreground">{item.title}</p>
           {item.description && <p className="truncate text-xs text-muted-foreground">{item.description}</p>}
-          <span className="mt-0.5 block text-[11px] text-muted-foreground/70">{timeAgo(item.createdAt)}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground/70">{timeAgo(item.createdAt)}</span>
         </div>
       </div>
     </>
@@ -95,7 +95,7 @@ function ActivityRowCompact({ item, last }: { item: ActivityItemData; last: bool
         <div className="flex items-center gap-1.5">
           <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: meta.color }} strokeWidth={2} />
           <span className="text-xs font-medium leading-none" style={{ color: meta.color }}>{meta.label}</span>
-          <span className="ml-auto shrink-0 text-[11px] text-muted-foreground/70">{timeAgo(item.createdAt)}</span>
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground/70">{timeAgo(item.createdAt)}</span>
         </div>
         <p className="truncate text-[13px] font-semibold leading-snug text-foreground">{item.title}</p>
         {item.description && (

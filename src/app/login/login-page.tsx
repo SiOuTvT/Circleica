@@ -88,14 +88,16 @@ function LoginContent() {
   }
 
   const regFields = [
-    { key: "username" as const, icon: User, type: "text", placeholder: "用户名", autoComplete: "username" },
-    { key: "email" as const, icon: Mail, type: "email", placeholder: "邮箱地址", autoComplete: "email" },
-    { key: "password" as const, icon: Lock, type: "password", placeholder: "密码（至少6位，建议包含字母+数字）", autoComplete: "new-password", minLength: 6 },
-    { key: "confirm" as const, icon: CheckCircle2, type: "password", placeholder: "确认密码", autoComplete: "new-password" },
+    { key: "username" as const, icon: User, type: "text", placeholder: "用户名", label: "用户名", autoComplete: "username" },
+    { key: "email" as const, icon: Mail, type: "email", placeholder: "邮箱地址", label: "邮箱地址", autoComplete: "email" },
+    { key: "password" as const, icon: Lock, type: "password", placeholder: "密码（至少6位，建议包含字母+数字）", label: "密码", autoComplete: "new-password", minLength: 6 },
+    { key: "confirm" as const, icon: CheckCircle2, type: "password", placeholder: "确认密码", label: "确认密码", autoComplete: "new-password" },
   ]
 
   const inputCls = "flex items-center gap-3 rounded-xl border-2 border-input bg-transparent px-4 py-3.5 transition-[color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,border-radius] duration-300 ease-out focus-within:rounded-none focus-within:border-primary"
   const inputInnerCls = "flex-1 bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground outline-none min-h-[44px]"
+  // 常驻小标签（T22）：placeholder 输入后消失，这里补一条 12px 标签，键盘弹起后仍能辨认字段
+  const fieldCls = "block text-xs font-medium text-muted-foreground mb-1.5"
 
   return (
     <div className="flex min-h-[100dvh] items-start justify-center px-4 pt-12 pb-12 sm:items-center sm:pt-0 sm:pb-0">
@@ -153,9 +155,11 @@ function LoginContent() {
 
           {tab === "login" ? (
             <form onSubmit={handleLogin} className="space-y-3">
+              <label htmlFor="login-identifier" className={fieldCls}>用户名或邮箱</label>
               <div className={inputCls}>
                 <User className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
                 <input
+                  id="login-identifier"
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
@@ -168,9 +172,11 @@ function LoginContent() {
                 />
               </div>
 
+              <label htmlFor="login-password" className={fieldCls}>密码</label>
               <div className={inputCls}>
                 <Lock className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
                 <input
+                  id="login-password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -202,21 +208,25 @@ function LoginContent() {
             </form>
           ) : (
             <form onSubmit={handleRegister} className="space-y-3">
-              {regFields.map(({ key, icon: Icon, type, placeholder, autoComplete, minLength }) => (
-                <div key={key} className={inputCls}>
-                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-                  <input
-                    type={type}
-                    value={regForm[key]}
-                    onChange={setReg(key)}
-                    placeholder={placeholder}
-                    aria-label={placeholder}
-                    required
-                    autoComplete={autoComplete}
-                    minLength={minLength}
-                    className={inputInnerCls}
-                    onFocus={(e) => e.target.scrollIntoView({ behavior: "smooth", block: "center" })}
-                  />
+              {regFields.map(({ key, icon: Icon, type, placeholder, label, autoComplete, minLength }) => (
+                <div key={key} className="contents">
+                  <label htmlFor={`reg-${key}`} className={fieldCls}>{label}</label>
+                  <div className={inputCls}>
+                    <Icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                    <input
+                      id={`reg-${key}`}
+                      type={type}
+                      value={regForm[key]}
+                      onChange={setReg(key)}
+                      placeholder={placeholder}
+                      aria-label={placeholder}
+                      required
+                      autoComplete={autoComplete}
+                      minLength={minLength}
+                      className={inputInnerCls}
+                      onFocus={(e) => e.target.scrollIntoView({ behavior: "smooth", block: "center" })}
+                    />
+                  </div>
                 </div>
               ))}
 

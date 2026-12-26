@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { RichTextContent } from "@/components/rich-text-content-wrapper"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, ArrowDown } from "lucide-react"
 import Image from "next/image"
 import { ScreenshotLightbox } from "@/components/gallery-hero"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -171,6 +171,8 @@ export function IntroTab({
   gameTags,
   screenshots,
   gameTitle,
+  resourceCount = 0,
+  onJumpToResources,
 }: {
   description: string
   allDescriptions?: { lang: string; label: string; text: string }[]
@@ -188,6 +190,10 @@ export function IntroTab({
   /** 截图：原首页右侧画廊搬到这里，改用网格版式 */
   screenshots?: string[]
   gameTitle: string
+  /** 资源数（game-detail-client 的 resourceCnt，有资源时才显示跳转锚点） */
+  resourceCount?: number
+  /** 点击锚点：切到资源 tab 并滚动定位 */
+  onJumpToResources?: () => void
 }) {
   const hasMultiple = allDescriptions && allDescriptions.length > 1
   const [activeLang, setActiveLang] = useState(() =>
@@ -264,6 +270,22 @@ export function IntroTab({
             </div>
           </Section>
         )}
+
+        {/* ⑤ 资源跳转锚点（T22-4）：信息流用户默认落在简介，这里把「已有 N 个资源」的
+            转化入口显式放到简介底部；资源数为 0 时不显示（没有资源可跳） */}
+        {resourceCount > 0 && onJumpToResources && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={onJumpToResources}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              <ArrowDown className="h-4 w-4" strokeWidth={2} />
+              本作已有 {resourceCount} 个资源
+              <span aria-hidden>→</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -306,7 +328,7 @@ function CreatorsGrid({
           <div className="min-w-0 flex-1">
             {/* 桌面也允许两行换行显示全名（英文长名不再截断成 Charl...），整体缩到 13px 保持整齐 */}
             <p className="text-[13px] font-medium leading-snug text-foreground transition-colors group-hover:text-primary line-clamp-2 whitespace-normal">{c.nameJa || c.name}</p>
-            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+            <p className="mt-1 truncate text-xs text-muted-foreground">
               {roleLabel(c.role)}
             </p>
           </div>

@@ -121,7 +121,7 @@ export function AdminGamesTable({ games }: { games: Game[] }) {
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="truncate font-medium text-foreground" title={g.title}>{g.title}</span>
                   {g.isNsfw && (
-                    <span className="shrink-0 rounded bg-red-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-red-400 ring-1 ring-red-500/20">
+                    <span className="shrink-0 rounded bg-red-500/10 px-1.5 py-0.5 text-xs font-semibold text-red-400 ring-1 ring-red-500/20">
                       R18
                     </span>
                   )}
@@ -135,7 +135,7 @@ export function AdminGamesTable({ games }: { games: Game[] }) {
             width: "96px",
             render: (g) => (
               // whitespace-nowrap：列被挤窄时 CJK 会逐字断行、胶囊竖成三行，这里强制横向单行
-              <span className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold leading-none ${g.isPublished ? "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20" : "bg-muted text-muted-foreground ring-1 ring-border"}`}>
+              <span className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold leading-none ${g.isPublished ? "bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/20" : "bg-muted text-muted-foreground ring-1 ring-border"}`}>
                 {g.isPublished ? "已发布" : "草稿"}
               </span>
             ),
