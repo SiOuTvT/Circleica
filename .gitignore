@@ -241,3 +241,8 @@ scripts/_*.mjs
 /_*.log
 /_*.sql
 /_*.txt
+
+# 数据库备份二进制备份（曾误提交到公开仓库，禁止再进库）
+*.dump
+*.sql.gz
+/data/
