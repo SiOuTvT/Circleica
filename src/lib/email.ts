@@ -9,6 +9,7 @@
 import { getEmailProviders, getEmailFrom } from "./service-config"
 import { PROVIDER_MAP } from "./email-providers"
 import { logger } from "./logger"
+import { parseSiteUrl } from "./site-url"
 
 /* ── 通用发送 ──────────────────────── */
 
@@ -71,9 +72,8 @@ async function sendEmail(to: string, subject: string, html: string): Promise<boo
  * 取不到就返回 null，由调用方跳过发送并记 error 日志。
  */
 export function resolveSiteBaseUrl(): string | null {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL
-  if (!raw || !raw.trim()) return null
-  return raw.trim().replace(/\/+$/, "")
+  // 统一走 site-url 的解析（trim + http(s) 校验 + 去尾斜杠），与 sitemap/robots/canonical 同源
+  return parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL) ?? parseSiteUrl(process.env.NEXTAUTH_URL)
 }
 
 /** 基址未配置时的统一处理：记一条 error 日志（调用方随即 return false） */

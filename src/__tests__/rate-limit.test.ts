@@ -43,18 +43,13 @@ describe("getRateLimit (memory backend)", () => {
 })
 
 describe("getClientIP", () => {
-  it("extracts last IP from x-forwarded-for (trusted proxy)", () => {
-    const req = new Request("http://localhost", {
-      headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
-    })
-    expect(getClientIP(req)).toBe("5.6.7.8")
-  })
+  const ENV_KEYS = ["TRUST_CF_CONNECTING_IP", "TRUST_X_REAL_IP", "TRUST_X_FORWARDED_FOR"] as const
 
-  it("extracts IP from x-real-ip", () => {
-    const req = new Request("http://localhost", {
-      headers: { "x-real-ip": "10.0.0.1" },
-    })
-    expect(getClientIP(req)).toBe("10.0.0.1")
+  beforeEach(() => {
+    for (const k of ENV_KEYS) delete process.env[k]
+  })
+  afterEach(() => {
+    for (const k of ENV_KEYS) delete process.env[k]
   })
 
   it("returns unknown when no headers", () => {
@@ -62,7 +57,56 @@ describe("getClientIP", () => {
     expect(getClientIP(req)).toBe("unknown")
   })
 
-  it("x-real-ip takes priority over x-forwarded-for", () => {
+  // ── 默认不信任任何客户端可写的转发头（伪造头必须被忽略）──
+  it("ignores spoofed x-real-ip by default (no trust switch)", () => {
+    const req = new Request("http://localhost", {
+      headers: { "x-real-ip": "10.0.0.1" },
+    })
+    expect(getClientIP(req)).toBe("unknown")
+  })
+
+  it("ignores spoofed x-forwarded-for by default (no trust switch)", () => {
+    const req = new Request("http://localhost", {
+      headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
+    })
+    expect(getClientIP(req)).toBe("unknown")
+  })
+
+  it("ignores spoofed cf-connecting-ip by default (no trust switch)", () => {
+    const req = new Request("http://localhost", {
+      headers: { "cf-connecting-ip": "9.9.9.9" },
+    })
+    expect(getClientIP(req)).toBe("unknown")
+  })
+
+  // ── 显式开关开启后采信 ──
+  it("honors x-real-ip when TRUST_X_REAL_IP=1", () => {
+    process.env.TRUST_X_REAL_IP = "1"
+    const req = new Request("http://localhost", {
+      headers: { "x-real-ip": "10.0.0.1" },
+    })
+    expect(getClientIP(req)).toBe("10.0.0.1")
+  })
+
+  it("honors last segment of x-forwarded-for when TRUST_X_FORWARDED_FOR=1", () => {
+    process.env.TRUST_X_FORWARDED_FOR = "1"
+    const req = new Request("http://localhost", {
+      headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
+    })
+    expect(getClientIP(req)).toBe("5.6.7.8")
+  })
+
+  it("honors cf-connecting-ip when TRUST_CF_CONNECTING_IP=1", () => {
+    process.env.TRUST_CF_CONNECTING_IP = "1"
+    const req = new Request("http://localhost", {
+      headers: { "cf-connecting-ip": "9.9.9.9" },
+    })
+    expect(getClientIP(req)).toBe("9.9.9.9")
+  })
+
+  it("x-real-ip takes priority over x-forwarded-for (both switches on)", () => {
+    process.env.TRUST_X_REAL_IP = "1"
+    process.env.TRUST_X_FORWARDED_FOR = "1"
     const req = new Request("http://localhost", {
       headers: {
         "x-forwarded-for": "1.1.1.1",
@@ -70,6 +114,14 @@ describe("getClientIP", () => {
       },
     })
     expect(getClientIP(req)).toBe("2.2.2.2")
+  })
+
+  it("switches only trust the exact value 1", () => {
+    process.env.TRUST_X_REAL_IP = "true"
+    const req = new Request("http://localhost", {
+      headers: { "x-real-ip": "10.0.0.1" },
+    })
+    expect(getClientIP(req)).toBe("unknown")
   })
 })
 

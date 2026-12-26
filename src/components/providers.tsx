@@ -1,13 +1,19 @@
 "use client"
 import { SessionProvider } from "next-auth/react"
 import { Toaster } from "sonner"
-import { ThemeProvider } from "./theme-provider"
+import { ThemeProvider, type FullThemeSettings } from "./theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-export function Providers({ children, themeColor }: { children: React.ReactNode; themeColor?: string }) {
+export function Providers({
+  children,
+  initialSettings,
+}: {
+  children: React.ReactNode
+  initialSettings?: FullThemeSettings
+}) {
   return (
     <SessionProvider>
-      <ThemeProvider initialThemeColor={themeColor}>
+      <ThemeProvider initialSettings={initialSettings}>
         <TooltipProvider delayDuration={120} skipDelayDuration={50}>
           {children}
           <Toaster

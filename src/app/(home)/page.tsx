@@ -10,6 +10,7 @@ import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import { cache, cacheKey } from "@/lib/redis"
 import { getSiteName, getSiteDescription, getSiteSetting } from "@/lib/site-settings"
+import { getHomeStats } from "@/lib/home-stats"
 
 type HomeAnnouncement = {
   id: string
@@ -24,16 +25,10 @@ type HomeAnnouncement = {
   isPinned: boolean
 }
 
-type StatsPending = Map<string, Promise<[number, number, number, HomeAnnouncement[]]>>
 type CachedGrid = { games: ReturnType<typeof mapGameToCard>[]; total: number }
 type GridPending = Map<string, Promise<CachedGrid>>
 
-const PENDING_HOLDER_KEY = "__circleica_homepage_stats_pending"
 const globalRef = globalThis as Record<string, unknown>
-const PENDING_HOLDER: { map: StatsPending } =
-  (globalRef[PENDING_HOLDER_KEY] as { map: StatsPending } | undefined) ?? { map: new Map() }
-if (!globalRef[PENDING_HOLDER_KEY]) globalRef[PENDING_HOLDER_KEY] = PENDING_HOLDER
-
 const GRID_PENDING_KEY = "__circleica_homepage_grid_pending"
 const GRID_PENDING: { map: GridPending } =
   (globalRef[GRID_PENDING_KEY] as { map: GridPending } | undefined) ?? { map: new Map() }
@@ -174,28 +169,21 @@ export default async function HomePage({
   const page = Math.max(1, parseInt(sp.page || "1"))
 
   // ── Fetch data in parallel ──────────────────────────────────
-  const [siteName, , gridData] = await Promise.all([
+  // 统计也在这一批并行取：getHomeStats 内部 Redis 缓存（60s）+ single-flight，
+  // 常态零回源；冷缓存时 7 条 count 级查询并行发出，不在关键路径上串行叠加。
+  const [siteName, , gridData, homeStats] = await Promise.all([
     getSiteName(),
     getSiteDescription(),
     GameGridServer({ tag: activeTag, q, mode: nsfwMode, sort, page }),
+    getHomeStats(nsfwMode).catch((err) => {
+      logger.db.error("[HomePage] Home stats query failed", err)
+      return { stats: [], rotating: [] }
+    }),
   ])
 
-  // ── 统计数据（游戏总数 + 累计签到）──
-  let totalGames = 0
-  let totalCheckins = 0
-  try {
-    const [gameCount, checkinSum] = await Promise.all([
-      prisma.game.count({ where: { isPublished: true } }),
-      prisma.checkIn.aggregate({ _sum: { marks: true } }),
-    ])
-    totalGames = gameCount
-    totalCheckins = checkinSum._sum.marks ?? 0
-  } catch {}
-
-  const stats: StatItem[] = [
-    { label: "游戏总数", value: totalGames },
-    { label: "累计签到", value: totalCheckins },
-  ]
+  // ── 统计数据（相邻静态卡：游戏总数 / 累计签到；动态轮播卡：见 getHomeStats）──
+  const stats: StatItem[] = homeStats.stats.map((s) => ({ label: s.label, value: s.value }))
+  const dynamicStats = homeStats.rotating
 
   // Announcements (same query as before, inlined here)
   // 原先这里读 cacheKey("homepage:announcements")、写 `homepage:stats:*`：两个 key 不是一回事，
@@ -244,6 +232,7 @@ export default async function HomePage({
         announcements={announcements}
         activities={activities}
         stats={stats}
+        dynamicStats={dynamicStats}
         randomDiscover={<HomeRandomDiscover />}
         siteName={siteName}
       />

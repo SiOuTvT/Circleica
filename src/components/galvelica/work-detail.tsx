@@ -11,7 +11,8 @@ import { GalvelicaCover } from "@/components/galvelica/galvelica-cover"
 import { GalvelicaEntryRow } from "@/components/galvelica/galvelica-entry-row"
 import { GalvelicaCategoryNote } from "@/components/galvelica/galvelica-category-note"
 import type { GalvelicaWorkDetail } from "@/lib/galvelica"
-import { getStaffBrief, getTagWorkCounts, listWorks } from "@/lib/galvelica"
+import { cached, cacheKey } from "@/lib/redis"
+import { getStaffBrief, getTagWorkCounts, getNsfwMode, getCommercialHidden, listWorks } from "@/lib/galvelica"
 import { formatZhDate } from "@/lib/date"
 import { CREATOR_ROLE_LABELS } from "@/types/game"
 import { Star, ArrowUpRight, ArrowLeft } from "lucide-react"
@@ -80,25 +81,41 @@ export async function WorkDetailView({ work }: { work: GalvelicaWorkDetail }) {
   ]
   const lede = work.description ? toPlainText(work.description) : ""
 
-  // 制作人员：一次聚合出每人的站内作品数（服务端判断，只有 1 部作品就不给链接）
-  const staffBrief = await getStaffBrief(work.staff.map((s) => s.id))
-  const staffCount = new Map(staffBrief.map((b) => [b.id, b.workCount]))
+  // 相关区块（制作人员计数 / 同标签挑选 / 同社团 / 同标签作品）：一次缓存 5 分钟。
+  // 此前这 4~5 个查询每个作品详情请求都直打库（弱机上贡献了大头 TTFB），而它们对同一
+  // (作品, 浏览模式, 商业作开关) 组合在几分钟内完全相同 —— 与作品库页同一模式走 cached()。
+  // ⚠️ key 必须含 NSFW 模式与商业作开关：两者都会改变 listWorks 的结果集。
+  const nsfwMode = await getNsfwMode()
+  const commercialHidden = await getCommercialHidden()
+  const { staffCount, rarestTag, studioOthers, tagOthers } = await cached(
+    cacheKey("galvelica:work-detail-related", work.id, nsfwMode, commercialHidden ? "hide" : "show"),
+    async () => {
+      // 制作人员：一次聚合出每人的站内作品数（服务端判断，只有 1 部作品就不给链接）
+      const staffBrief = await getStaffBrief(work.staff.map((s) => s.id))
+      const staffCount = new Map(staffBrief.map((b) => [b.id, b.workCount]))
 
-  // 相关作品：全部复用 listWorks，不新增查询函数
-  // 同标签取「站内作品数最少且至少还有别的作品」的那个标签，避免命中几千部的大标签
-  const tagCounts = await getTagWorkCounts(work.tags.map((t) => t.id))
-  const rarestTag = work.tags
-    .map((t) => ({ tag: t, count: tagCounts[t.id] ?? 0 }))
-    .filter((x) => x.count >= 2)
-    .sort((a, b) => a.count - b.count)[0]
+      // 相关作品：全部复用 listWorks，不新增查询函数
+      // 同标签取「站内作品数最少且至少还有别的作品」的那个标签，避免命中几千部的大标签
+      const tagCounts = await getTagWorkCounts(work.tags.map((t) => t.id))
+      const rarestTag = work.tags
+        .map((t) => ({ tag: t, count: tagCounts[t.id] ?? 0 }))
+        .filter((x) => x.count >= 2)
+        .sort((a, b) => a.count - b.count)[0]
 
-  const [studioRes, tagRes] = await Promise.all([
-    work.studioName ? listWorks({ studio: work.studioName, sort: "year", pageSize: 7 }) : Promise.resolve(null),
-    rarestTag ? listWorks({ tags: [rarestTag.tag.id], sort: "year", pageSize: 7 }) : Promise.resolve(null),
-  ])
-  // 排除当前作品自身；不足 3 条整块不渲染
-  const studioOthers = (studioRes?.items ?? []).filter((w) => w.id !== work.id).slice(0, 6)
-  const tagOthers = (tagRes?.items ?? []).filter((w) => w.id !== work.id).slice(0, 6)
+      const [studioRes, tagRes] = await Promise.all([
+        work.studioName ? listWorks({ studio: work.studioName, sort: "year", pageSize: 7 }) : Promise.resolve(null),
+        rarestTag ? listWorks({ tags: [rarestTag.tag.id], sort: "year", pageSize: 7 }) : Promise.resolve(null),
+      ])
+      return {
+        staffCount,
+        rarestTag,
+        // 排除当前作品自身；不足 3 条整块不渲染
+        studioOthers: (studioRes?.items ?? []).filter((w) => w.id !== work.id).slice(0, 6),
+        tagOthers: (tagRes?.items ?? []).filter((w) => w.id !== work.id).slice(0, 6),
+      }
+    },
+    300,
+  )
 
   return (
     <div>

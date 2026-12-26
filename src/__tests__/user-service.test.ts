@@ -213,15 +213,31 @@ describe("authService.register", () => {
   })
 
   // ── First user ──
+  // SEC-G（T02）：注册不再授予首个用户 SUPER_ADMIN；站长只能经 /api/setup 创建。
 
-  it("makes the first user a SUPER_ADMIN", async () => {
+  it("the first registered user is NOT a SUPER_ADMIN anymore", async () => {
     mockPrisma.user.count.mockResolvedValue(0)
-    mockUserRepo.create.mockResolvedValue({ id: "u1", role: "SUPER_ADMIN" } as never)
+    mockUserRepo.create.mockResolvedValue({ id: "u1", role: "USER" } as never)
 
     await authService.register(validInput)
     expect(mockUserRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+      role: "USER",
+      emailVerified: false,
+    }))
+    expect(mockUserRepo.create).not.toHaveBeenCalledWith(expect.objectContaining({
       role: "SUPER_ADMIN",
-      emailVerified: true,
+    }))
+  })
+
+  it("first user also gets normal email verification flow (no auto-verify bypass)", async () => {
+    mockPrisma.user.count.mockResolvedValue(0)
+    // 开启邮箱验证后，首位注册者同样要走验证流程
+    mockPrisma.siteSetting.findUnique.mockResolvedValue({ value: "true" } as never)
+
+    await authService.register(validInput)
+    expect(mockUserRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+      role: "USER",
+      emailVerified: false,
     }))
   })
 

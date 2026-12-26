@@ -549,6 +549,22 @@ export async function getPopularTags(limit = 300): Promise<GalvelicaTag[]> {
   return tags
 }
 
+/**
+ * 年份索引排序：过去年份年份倒序在前；未来年份（预定）整体沉底，组内同样倒序
+ * （2028 预定排在 2027 预定之前）。拼装后再整体复验一次，避免上游/缓存改动让未来年份冒到列表中段。
+ */
+function orderYearIndex(
+  years: { year: number; count: number }[],
+  thisYear: number,
+): { year: number; count: number }[] {
+  return [...years].sort((a, b) => {
+    const aFuture = a.year > thisYear ? 1 : 0
+    const bFuture = b.year > thisYear ? 1 : 0
+    if (aFuture !== bFuture) return aFuture - bFuture
+    return b.year - a.year
+  })
+}
+
 export async function getYears(): Promise<{ year: number; count: number }[]> {
   if (!(await archiveReady())) return getYearsFromGame()
   const key = cacheKey("galvelica", "years")
@@ -563,11 +579,7 @@ export async function getYears(): Promise<{ year: number; count: number }[]> {
     map.set(y, (map.get(y) ?? 0) + 1)
   }
   const sorted = [...map.entries()].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year)
-  const thisYear = new Date().getFullYear()
-  // 发布时间在今天之后的年份（未来年份）整体沉到列表末尾，其余保持倒序，避免未发布年份占第一屏
-  const future = sorted.filter((y) => y.year > thisYear)
-  const past = sorted.filter((y) => y.year <= thisYear)
-  const years = [...past, ...future]
+  const years = orderYearIndex(sorted, new Date().getFullYear())
   await cache.set(key, years, GAL_CACHE_TTL)
   return years
 }
@@ -1005,11 +1017,7 @@ async function getYearsFromGame(): Promise<{ year: number; count: number }[]> {
     if (y) map.set(y, (map.get(y) ?? 0) + 1)
   }
   const sorted = [...map.entries()].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year)
-  const thisYear = new Date().getFullYear()
-  // 发布时间在今天之后的年份（未来年份）整体沉到列表末尾，其余保持倒序，避免未发布年份占第一屏
-  const future = sorted.filter((y) => y.year > thisYear)
-  const past = sorted.filter((y) => y.year <= thisYear)
-  const years = [...past, ...future]
+  const years = orderYearIndex(sorted, new Date().getFullYear())
   await cache.set(key, years, GAL_CACHE_TTL)
   return years
 }

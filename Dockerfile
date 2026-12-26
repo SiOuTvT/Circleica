@@ -61,6 +61,9 @@ ENV PRISMA_QUERY_ENGINE_TYPE=library
 # 构建时环境变量占位符（真实值在运行时注入，避免密钥泄漏到镜像层）
 ARG DATABASE_URL="postgresql://build:placeholder@localhost:5432/build"
 ARG NEXTAUTH_SECRET="build-placeholder-secret-not-used-at-runtime-32chars"
+# ⚠️ robots.txt 由 next build 期静态生成（standalone 产物内固化），构建期 ARG 必须与
+#    线上真实域名一致；只配运行时 env 会导致 robots.txt 里残留构建期的 localhost。
+#    请以 docker build --build-arg NEXTAUTH_URL=https://your.domain 或 Coolify 构建变量传入。
 ARG NEXTAUTH_URL="http://localhost:3000"
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
 ARG VERSION="unknown"

@@ -6,6 +6,8 @@ import Link from "next/link"
 import Image from "next/image"
 import { Bell, ChevronLeft, ChevronRight, Clock } from "lucide-react"
 import { timeAgo } from "@/lib/time-ago"
+import type { RotatingStat } from "@/lib/home-stats"
+import { HomeDynamicStat } from "@/components/home-dynamic-stat"
 
 interface AnnounceItem {
   id: string; title: string; summary: string; content: string; imageUrl: string; link: string
@@ -23,6 +25,8 @@ interface HomeAnnounceBarProps {
   announcements: AnnounceItem[]
   activities: ActivityItem[]
   stats: StatItem[]
+  /** 动态统计卡指标（A 内容系列 + B 社区系列），取代原「预留」占位 */
+  dynamicStats?: RotatingStat[]
   randomDiscover?: ReactNode
   siteName?: string
 }
@@ -79,7 +83,7 @@ function ActivityList({ activities }: { activities: ActivityItem[] }) {
   )
 }
 
-export function HomeAnnounceBar({ announcements, activities, stats, randomDiscover, siteName = "Circleica" }: HomeAnnounceBarProps) {
+export function HomeAnnounceBar({ announcements, activities, stats, dynamicStats, randomDiscover, siteName = "Circleica" }: HomeAnnounceBarProps) {
   const [cur, setCur] = useState(0)
   const len = announcements.length
   const next = useCallback(() => setCur((i) => (i + 1) % len), [len])
@@ -150,19 +154,24 @@ export function HomeAnnounceBar({ announcements, activities, stats, randomDiscov
               </div>
             )}
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             {stats.map((stat, i) => (
-              <div key={i} className="flex-1 rounded-xl bg-card border border-border px-3.5 py-2 text-center shadow-sm">
+              /* 390px 一行放得下 2 张：flex-1 + 窄屏 min-w 让各占半行、标签不折行；
+                 ≥640px 去掉 min-w 恢复四件同行（flex-1 均分）。超长标签单行省略不折行 */
+              <div key={i} className="flex-1 min-w-[44%] sm:min-w-0 rounded-xl bg-card border border-border px-3.5 py-2 text-center shadow-sm">
                 <span className="text-2xl font-bold text-foreground tabular-nums">{typeof stat.value === "number" ? stat.value.toLocaleString() : stat.value}</span>
-                <p className="text-xs text-muted-foreground mt-1.5 font-medium">{stat.label}</p>
+                <p className="text-xs text-muted-foreground mt-1.5 font-medium whitespace-nowrap overflow-hidden text-ellipsis">{stat.label}</p>
               </div>
             ))}
-            <div key="reserved" className="flex-1 rounded-xl bg-card/50 border border-dashed border-border/40 px-3.5 py-2 text-center">
-              <span className="text-2xl font-bold text-muted-foreground/60">—</span>
-              <p className="text-xs text-muted-foreground/60 mt-1 font-medium">预留</p>
-            </div>
-            {/* 随机发现功能入口 */}
-            {randomDiscover ? <div key="random-discover" className="contents">{randomDiscover}</div> : null}
+            {/* 动态统计卡：数据由服务端统计后传入，客户端轮换展示；替代原「预留」占位 */}
+            {dynamicStats && dynamicStats.length > 0 ? (
+              <HomeDynamicStat key="dynamic-stat" items={dynamicStats} />
+            ) : null}
+            {/* 随机发现功能入口：窄屏与统计卡同排（min-w-[44%]），按钮内文「随机/游戏」
+                竖排两行不受挤压；≥640px 恢复 contents 参与原 flex 行 */}
+            {randomDiscover ? (
+              <div key="random-discover" className="min-w-[44%] sm:contents">{randomDiscover}</div>
+            ) : null}
           </div>
         </div>
         {/* ── 右侧列：Activity ── */}

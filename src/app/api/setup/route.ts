@@ -3,9 +3,11 @@ import { prisma } from "@/lib/prisma"
 import { revalidateTag } from "next/cache"
 import bcrypt from "bcryptjs"
 import { serialIdToUid } from "@/lib/serial-id"
-import { ValidationError, ForbiddenError } from "@/lib/errors"
+import { ValidationError, ForbiddenError, RateLimitError } from "@/lib/errors"
 import { validatePassword } from "@/lib/password"
 import { PRESET_TAG_GROUPS } from "@/lib/preset-tag-groups"
+import { checkRateLimit, rateLimits } from "@/lib/rate-limit"
+import { assertSetupAuthorized } from "@/lib/setup-token"
 
 interface SetupBody {
   siteName: string
@@ -24,6 +26,14 @@ interface SetupBody {
 }
 
 export const POST = withHandler(async (req) => {
+  // SEC-G 限流：初始化接口按 IP 限流（配置了 SETUP_TOKEN 时额外防令牌爆破）。
+  const rl = await checkRateLimit(rateLimits.setup)
+  if (!rl.success) throw new RateLimitError(rateLimits.setup.message ?? "请求过于频繁，请稍后再试", rl.reset)
+
+  // SEC-G 初始化令牌：setup 是全站唯一能创建 SUPER_ADMIN 的入口，
+  // 必须带 SETUP_TOKEN（或满足「无用户 + localhost」兜底条件），拒绝任何未授权初始化。
+  await assertSetupAuthorized(req)
+
   // SEC-G 安装锁定：已完成初始化的站点，setup 路由硬锁定，禁止任何二次初始化尝试。
   // 放在最前，避免无谓的密码哈希 / 事务开销，并给出明确的 403「已锁定」语义。
   const initFlag = await prisma.siteSetting.findUnique({

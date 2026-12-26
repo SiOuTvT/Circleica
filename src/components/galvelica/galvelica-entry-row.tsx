@@ -38,7 +38,10 @@ export function GalvelicaEntryRow({
       </span>
       <span className="galvelica-entry-side">
         <span className="galvelica-entry-year">{work.releaseYear ?? ""}</span>
-        {showTags && <span className="galvelica-entry-tagcount">{work.tags.length} 个标签</span>}
+        {/* tag count = 0 时不渲染「0 个标签」占位行 */}
+        {showTags && work.tags.length > 0 && (
+          <span className="galvelica-entry-tagcount">{work.tags.length} 个标签</span>
+        )}
         <ChevronRight className="galvelica-entry-chevron" size={14} aria-hidden />
       </span>
     </Link>

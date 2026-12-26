@@ -109,14 +109,21 @@ export async function getRateLimit(key: string, config: RateLimitConfig): Promis
 /**
  * 获取客户端 IP 地址（用于限流键，不作永久存储）
  *
- * 安全前提：**这些头全部由客户端可写**，只有在反向代理会强制覆写它们时才可信。
- * 部署要求：nginx / Traefik / Cloudflare 必须先 reset 再写入 `x-forwarded-for` 等头，
- * 否则攻击者可自填任意 IP，使登录(5/min)、注册(3/h) 等限流键失效、暴力破解防护被绕过。
+ * 安全前提：**这些头全部由客户端可写**，默认一律不信任。
+ * 每个头只在其对应的「信任开关」显式置 1 时才采信 —— 部署拓扑决定信任谁，
+ * 由部署方在 .env 里逐头声明，而不是靠优先级猜测。全部未开启时返回 "unknown"，
+ * 限流层据此 fail-open（不误杀全体；部署方须配置开关或让边缘代理正确 reset 头）。
  *
- * 关于 `cf-connecting-ip`：该头仅在 Cloudflare 回源链路上才由 CF 强制写入。
- * 若站点并未挂在 Cloudflare 后面，它就是一个纯粹由客户端伪造、却又优先级最高的头 ——
- * 攻击者只要带上它即可绕开全部限流。故改为**显式开关**，默认不信任。
- * 部署在 Cloudflare 后面时，设置环境变量 `TRUST_CF_CONNECTING_IP=1` 启用。
+ * 开关（部署在对应基础设施后面时才设置）：
+ *  - TRUST_CF_CONNECTING_IP=1  挂在 Cloudflare 后面：`cf-connecting-ip` 由 CF 强制写入。
+ *  - TRUST_X_REAL_IP=1        前置 nginx/HAProxy 等，且已配置 `set_real_ip_from`：
+ *                             `x-real-ip` 由可信代理覆写。
+ *  - TRUST_X_FORWARDED_FOR=1  前置代理会先 reset 再追加 `x-forwarded-for`
+ *                             （如 nginx `proxy_set_header X-Forwarded-For $remote_addr;`）：
+ *                             此时最右一段是可信代理追加的对端地址，取最右。
+ *
+ * 未配置任何开关却直接信任这些头，等于把限流键交给攻击者自填——
+ * 登录(5/min)、注册(3/h) 等限流随之失效，暴力破解防护被绕过。
  */
 export function getClientIP(req: Request | Headers): string {
   const get = (k: string) => (req instanceof Headers ? req.get(k) : req.headers.get(k))
@@ -126,15 +133,20 @@ export function getClientIP(req: Request | Headers): string {
     if (cf) return cf.trim()
   }
 
-  const realIP = get("x-real-ip")
-  if (realIP) return realIP.trim()
+  if (process.env.TRUST_X_REAL_IP === "1") {
+    const realIP = get("x-real-ip")
+    if (realIP) return realIP.trim()
+  }
 
-  const forwarded = get("x-forwarded-for")
-  if (forwarded) {
-    // X-Forwarded-For: client, proxy1, proxy2 …… 最左可由客户端伪造；
-    // 最右一段是紧邻的可信代理追加的、它实际看到的对端地址，故取最右。
-    const segments = forwarded.split(",").map((s) => s.trim()).filter(Boolean)
-    return segments[segments.length - 1] ?? "unknown"
+  if (process.env.TRUST_X_FORWARDED_FOR === "1") {
+    const forwarded = get("x-forwarded-for")
+    if (forwarded) {
+      // X-Forwarded-For: client, proxy1, proxy2 …… 最左可由客户端伪造；
+      // 开关仅在「代理先 reset 再追加」的部署下可信，最右一段是紧邻的可信代理
+      // 追加的、它实际看到的对端地址，故取最右。
+      const segments = forwarded.split(",").map((s) => s.trim()).filter(Boolean)
+      return segments[segments.length - 1] ?? "unknown"
+    }
   }
   return "unknown"
 }
@@ -147,6 +159,8 @@ export const rateLimits = {
   auth: { windowMs: 60_000, maxRequests: 5, message: "登录尝试次数过多，请 1 分钟后再试" },
   /** 注册限制：每小时 3 次 */
   register: { windowMs: 3_600_000, maxRequests: 3, message: "注册次数过多，请 1 小时后再试" },
+  /** 初始化（setup）限制：每小时 5 次（初始化是低频一次性操作，同时防令牌爆破） */
+  setup: { windowMs: 3_600_000, maxRequests: 5, message: "初始化操作过于频繁，请稍后再试" },
   /** 评论限制：每分钟 10 次 */
   comment: { windowMs: 60_000, maxRequests: 10, message: "评论发布过于频繁，请稍后再试" },
   /** 文件上传限制：每小时 20 次 */

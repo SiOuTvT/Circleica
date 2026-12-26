@@ -294,10 +294,11 @@ export default function GameDetailClient({
                 }}
               >
                 {t.label}
-                {/* 计数：0 也显示，用 11px muted 文本，不做色块 badge */}
+                {/* 计数：0 也显示，用 11px muted 文本，不做色块 badge。
+                    与 tab 名之间加「·」分隔，避免计数黏在 tab 名上读成「资源0」 */}
                 {t.key !== "intro" && (
                   <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
-                    {t.key === "resource" ? resourceCnt : commentCnt}
+                    · {t.key === "resource" ? resourceCnt : commentCnt}
                   </span>
                 )}
               </button>

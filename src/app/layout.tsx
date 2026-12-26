@@ -3,9 +3,11 @@ import { LayoutWrapper } from "@/components/layout-wrapper"
 import { Providers } from "@/components/providers"
 import { ThemeScript } from "@/components/theme-script"
 import { resolveThemeTokens } from "@/lib/theme-colors-shared"
+import { DEFAULT_SETTINGS } from "@/components/theme-provider"
 import { isSiteInitialized, getSiteName, getSiteDescription, getSiteLogo, getSiteSetting, getLogoMode } from "@/lib/site-settings"
 import { waitForServiceConfig } from "@/lib/service-config"
 import { checkSecurity } from "@/lib/security-check"
+import { requireSiteBaseUrl } from "@/lib/site-url"
 import type { Metadata, Viewport } from "next"
 import { headers } from "next/headers"
 import NextTopLoader from "nextjs-toploader"
@@ -45,7 +47,9 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: ["同人游戏", "东方Project", "月姬", "Fate", "同人", "二次元游戏", "Galgame"],
     authors: [{ name: siteName }],
     creator: siteName,
-    metadataBase: new URL(process.env.NEXTAUTH_URL || "http://localhost:3000"),
+    // 生产环境缺失基址时在此抛错（canonical 等相对路径都相对它解析），
+    // 绝不静默回退 localhost 污染全站 SEO —— 见 src/lib/site-url.ts
+    metadataBase: new URL(requireSiteBaseUrl()),
     openGraph: {
       type: "website",
       locale: "zh_CN",
@@ -81,9 +85,19 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // 读取 headers() 会令全站转为 dynamic 渲染 —— 这是 nonce CSP 的硬性前提（否则静态缓存页
   // 的 nonce 与响应头 nonce 不匹配 → 框架脚本被拦 → 白屏），正确性优先于静态缓存的微小幅能收益。
   const nonce = (await headers()).get("x-nonce") ?? ""
-  const themeColor = await getSiteSetting("themeColor", "#4C7E96")
+  // 主题四维设置（颜色 / 圆角 / 阴影 / 透明度）全部服务端直出：
+  // 颜色走派生令牌 + <html> 内联 style；圆角 / 阴影 / 透明度写进三个 CSS 变量。
+  // ThemeProvider 不再客户端回源 fetch /api/site-settings（其公开白名单不含 radius/shadow/alpha，
+  // 且服务端内联已是权威值，回源纯冗余）。
+  const themeColor = await getSiteSetting("themeColor", DEFAULT_SETTINGS.themeColor)
+  const themeRadius = Number(await getSiteSetting("themeRadius", String(DEFAULT_SETTINGS.themeRadius))) || DEFAULT_SETTINGS.themeRadius
+  const themeShadowIntensity =
+    Number(await getSiteSetting("themeShadowIntensity", String(DEFAULT_SETTINGS.themeShadowIntensity))) ||
+    DEFAULT_SETTINGS.themeShadowIntensity
+  const themeAlpha = Number(await getSiteSetting("themeAlpha", String(DEFAULT_SETTINGS.themeAlpha))) || DEFAULT_SETTINGS.themeAlpha
+  const initialSettings = { themeColor, themeRadius, themeShadowIntensity, themeAlpha }
   const t = resolveThemeTokens(themeColor)
-  const themeStyle = `:root{--primary:${t.primary};--theme-color:${t.primary};--theme-color-hover:${t.primary};--theme-color-active:${t.primary};--clr-blue:${t.primary};--clr-sky:${t.accent};--ring:${t.ring};--clr-glow:${t.glow};}`
+  const themeStyle = `:root{--primary:${t.primary};--theme-color:${t.primary};--theme-color-hover:${t.primary};--theme-color-active:${t.primary};--clr-blue:${t.primary};--clr-sky:${t.accent};--ring:${t.ring};--clr-glow:${t.glow};--theme-radius:${themeRadius}px;--theme-shadow-intensity:${themeShadowIntensity / 100};--theme-alpha:${themeAlpha}%;}`
   // 内联 <html> style：元素内联样式优先级高于任何 :root 规则（含 globals.css 默认薄荷绿），
   // 首帧即正确主题色，彻底摆脱 <head> 级联顺序依赖，消除主题闪烁（FOUC）。
   const themeVars = {
@@ -95,6 +109,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     "--clr-sky": t.accent,
     "--ring": t.ring,
     "--clr-glow": t.glow,
+    "--theme-radius": `${themeRadius}px`,
+    "--theme-shadow-intensity": `${themeShadowIntensity / 100}`,
+    "--theme-alpha": `${themeAlpha}%`,
   } as React.CSSProperties
 
   // 未初始化时：仍渲染完整 HTML + SessionProvider，但显示 Setup Wizard
@@ -107,7 +124,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <ThemeScript nonce={nonce} />
       </head>
         <body className="min-h-screen bg-background text-foreground">
-          <Providers themeColor={themeColor}>
+          <Providers initialSettings={initialSettings}>
             <div className="min-h-screen flex items-center justify-center p-4">
               <SetupWizard />
             </div>
@@ -141,7 +158,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           shadow="0 0 10px var(--primary),0 0 5px var(--primary)"
           zIndex={9999}
         />
-        <Providers themeColor={themeColor}>
+        <Providers initialSettings={initialSettings}>
           <LayoutWrapper siteName={siteName} logoMode={logoMode} siteLogo={siteLogo}>
             {children}
           </LayoutWrapper>

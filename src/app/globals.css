@@ -270,6 +270,8 @@ main > * {
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  /* 文字用途专用主色（--primary-text）：浅色主题下加深保证 WCAG AA ≥4.5:1，填充仍用 --primary */
+  --color-primary-text: var(--primary-text);
   /* 主题色派生令牌（color-mix 实时计算，受 --theme-alpha 调节） */
   --color-primary-hover: var(--primary-hover);
   --color-primary-active: var(--primary-active);
@@ -406,6 +408,8 @@ main > * {
      --primary 由 JS 注入；以下派生令牌全部基于 --primary 实时计算，
      保证任何主题色（含自定义）都拥有一致的悬停/层级/软着色，且绝不做机械加深。 */
   --primary:          #5FA8A0;
+  /* 文字用途深色版：深色底上主色本身对比已达标，直接复用 --primary（外观不变） */
+  --primary-text:     var(--primary);
   /* 悬停/按下：向白色提亮（lift），不加深——满足"hover/active 不都加深" */
   --primary-hover:    color-mix(in srgb, var(--primary) 92%, white);
   --primary-active:   color-mix(in srgb, var(--primary) 86%, white);
@@ -468,6 +472,10 @@ main > * {
   --destructive:   #ef4444;
   --ring:          #d4d4d8;
   --primary:       #5FA8A0;
+  /* 文字用途深色版（WCAG AA ≥4.5:1，对 #fafafa 底实测 ≈5:1）：
+     默认主题色 #5FA8A0 55% 混向深青 #123a33 ≈ #3c766f（T13 建议的 #3f7d74 一档）；
+     color-mix 随 --primary 实时派生，自定义主题色同样保证文字可读 */
+  --primary-text:    color-mix(in srgb, var(--primary) 55%, #123a33);
   /* 亮色主题同样用 color-mix 派生（与深色共用一套语言） */
   --primary-hover:    color-mix(in srgb, var(--primary) 90%, white);
   --primary-active:   color-mix(in srgb, var(--primary) 84%, white);
@@ -954,9 +962,11 @@ main > * {
 }
 
 /* ── 主题色对比度保护 - 确保主题色文字在任何背景上可读 ── */
-/* 深色模式下主题色文字（背景是深色） */
+/* 文字色统一走 --primary-text：深色模式 = 主色本体（深底已达标）；
+   浅色模式 = 加深版（.light 里 color-mix 派生，对浅底 ≥4.5:1）。
+   填充用途（bg-primary / ring-primary / border-primary）不受影响，继续用 --primary。 */
 :root .text-primary {
-  color: var(--clr-blue);
+  color: var(--primary-text);
 }
 
 :root .bg-primary {
@@ -968,9 +978,9 @@ main > * {
   color: var(--primary-foreground);
 }
 
-/* 亮色模式下主题色文字 */
+/* 亮色模式下主题色文字（.light 的 --primary-text 为 color-mix 加深版） */
 .light .text-primary {
-  color: var(--primary);
+  color: var(--primary-text);
   text-shadow: none;
 }
 
@@ -1148,9 +1158,9 @@ a {
   text-decoration-color: currentColor;
 }
 
-/* ── 全局链接颜色 — 跟随主题色 ── */
+/* ── 全局链接颜色 — 跟随主题色文字（--primary-text，与 text-primary 同源） ── */
 a.text-primary {
-  color: var(--theme-color) !important;
+  color: var(--primary-text) !important;
 }
 a.text-primary:hover {
   /* 悬停向白色提亮（lift），不加深——避免"链接变深" */
@@ -2466,6 +2476,19 @@ body[data-has-bottom-nav="true"] {
   gap: var(--gal-gap-section);
 }
 
+/* 落地页身份声明（一行）：档案库而非下载站——「下载请前往 Circleica」以下是链接 */
+.galvelica-note {
+  font-size: var(--gal-fs-meta);
+  line-height: 1.7;
+  color: var(--muted-foreground);
+  letter-spacing: 0.01em;
+}
+.galvelica-note-link {
+  color: var(--gal-accent);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
 /* 今日偶遇 */
 .galvelica-daily {
   display: grid;
@@ -3221,6 +3244,15 @@ a.galvelica-pager-nav:hover {
 .animate-slide-in-down  { animation: slideInDown  300ms ease-in-out forwards; }
 .animate-slide-out-up   { animation: slideOutUp   300ms ease-in-out forwards; }
 .animate-slide-out-down { animation: slideOutDown 300ms ease-in-out forwards; }
+
+/* ── Home Dynamic Stat 轮播卡切换 ────────────────────────────────
+ * 换指标时淡入 + 轻微上滑，克制的交叉感（无弹跳无缩放）。
+ * prefers-reduced-motion 下由全局规则压到 0.01ms，组件层另禁自动轮播。 */
+@keyframes statFadeSlide {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-stat-fade-slide { animation: statFadeSlide 320ms ease-out; }
 
 /* ── Home Announce Bar ───────────────────────────────────────── */
 .home-announce-gradient {

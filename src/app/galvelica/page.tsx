@@ -79,6 +79,13 @@ export default async function GalvelicaHome() {
       <h1 className="sr-only galvelica-fs-h1">同人视觉小说资料库</h1>
 
       <div className="galvelica-home">
+        {/* 身份声明（一行）：把 meta description 里「资料库而非下载」的承诺落到 UI 上，
+            防止用户带着"来下载"的预期进副站；下载导流主站，一行说清。 */}
+        <p className="galvelica-note">
+          Galvelica 是资料库：浏览、收藏与发现；
+          <Link href="/" className="galvelica-note-link">下载请前往 Circleica</Link>
+        </p>
+
         {/* ① 今日偶遇 */}
         {daily && (
           <a href={daily.href} className="galvelica-daily">
@@ -96,7 +103,10 @@ export default async function GalvelicaHome() {
             </span>
             <span className="galvelica-daily-side">
               <span className="galvelica-daily-year">{daily.releaseYear ?? ""}</span>
-              <span className="galvelica-entry-tagcount">{daily.tags.length} 个标签</span>
+              {/* tag count = 0 时不渲染「0 个标签」占位行 */}
+              {daily.tags.length > 0 && (
+                <span className="galvelica-entry-tagcount">{daily.tags.length} 个标签</span>
+              )}
               <ChevronRight className="galvelica-entry-chevron" size={14} aria-hidden />
             </span>
           </a>

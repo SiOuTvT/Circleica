@@ -246,3 +246,6 @@ scripts/_*.mjs
 *.dump
 *.sql.gz
 /data/
+
+# 部署状态（.deploy-state：仅镜像标签/git 信息，机器本地，不入库）
+/.deploy-state

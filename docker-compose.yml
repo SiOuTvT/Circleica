@@ -6,33 +6,43 @@
 #   docker compose up -d
 #   docker compose run --rm migrate   # 执行数据库迁移
 #
-# 后续更新:
-#   docker compose build
+# 后续更新（deploy.sh 会自动注入 IMAGE_TAG，见 deploy.sh / scripts/rollback.sh）:
+#   IMAGE_TAG=<tag> docker compose build
 #   docker compose run --rm migrate   # 执行迁移（如有新迁移文件）
-#   docker compose up -d
+#   IMAGE_TAG=<tag> docker compose up -d
 #
 # Coolify 部署:
 #   自动使用此文件，migrate 需手动触发或通过 Coolify 命令执行
+#
+# 镜像标签约定（回滚可执行的前提）:
+#   - 所有 build 中的服务都带 image: circleica-<svc>:${IMAGE_TAG:-latest}，
+#     构建产物按标签命名，不可变、可追溯、可回滚。
+#   - deploy.sh 每次部署打两个标签：不可变标签 <UTC时间戳>-<git短SHA>
+#     （如 20261226-213014-4eabcc7，名字可按字典序排序=按时间排序），
+#     回滚脚本 scripts/rollback.sh 依赖该格式在本地挑出旧镜像。
+#   - latest 是便利标签，永远指向最近一次构建。回滚 =
+#     用记录的旧标签重新 up -d（镜像已在本机，无需重新 build）。
+#   - deploy 流程不清理镜像；磁盘回收用 scripts/cleanup-images.sh --keep N，
+#     它只删除 circleica-* 旧标签且保留最近 N 个与回滚候选，绝不碰其它镜像。
 
 services:
   # ── PostgreSQL ──────────────────────────────
-  # ⚠️ 安全警告：默认口令 circleica 仅为本地/测试便捷。
-  #    任何非纯本地的部署必须注入强口令：
-  #    docker compose up -d -e POSTGRES_PASSWORD=<强随机口令> -e DATABASE_URL=postgresql://circleica:<强随机口令>@db:5432/circleica
-  #    （或通过 .env 提供 POSTGRES_PASSWORD / DATABASE_URL）
+  # ⚠️ 安全加固：生产 compose 不再内置任何默认口令。
+  #    POSTGRES_PASSWORD / DATABASE_URL 未设置时 docker compose 直接报错退出，
+  #    而不是静默使用弱口令。本地开发请用 docker-compose.dev.yml（仅本地）。
   db:
     image: postgres:17-alpine
     container_name: circleica-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-circleica}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-circleica}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, set it in .env — generate with openssl rand -base64 24}"
       POSTGRES_DB: ${POSTGRES_DB:-circleica}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-circleica}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U circleica -d circleica && psql -U circleica -d circleica -c 'SELECT 1' > /dev/null 2>&1"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-circleica} -d ${POSTGRES_DB:-circleica} && psql -U ${POSTGRES_USER:-circleica} -d ${POSTGRES_DB:-circleica} -c 'SELECT 1' > /dev/null 2>&1"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -42,6 +52,7 @@ services:
 
   # ── 数据库迁移（独立运行，不随 app 启动）────
   migrate:
+    image: circleica-migrate:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -50,7 +61,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://circleica:circleica@db:5432/circleica}
+      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL is required in production — compose no longer injects a default containing the db password}"
     networks:
       - circleica
     profiles:
@@ -60,6 +71,7 @@ services:
   # 复用 builder 构建阶段（含全量源码 + tsx），不污染生产运行镜像。
   # 用法：docker compose run --rm ingest
   ingest:
+    image: circleica-ingest:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -69,7 +81,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://circleica:circleica@db:5432/circleica}
+      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL is required in production — compose no longer injects a default containing the db password}"
       CNGL_API_TOKEN: ${CNGL_API_TOKEN:-}
       BANGUMI_ACCESS_TOKEN: ${BANGUMI_ACCESS_TOKEN:-}
       GALVELICA_DOUJIN_ONLY: ${GALVELICA_DOUJIN_ONLY:-1}
@@ -82,6 +94,7 @@ services:
 
   # ── Circleica 应用 ────────────────────────────
   app:
+    image: circleica-app:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -104,8 +117,10 @@ services:
     ports:
       - "${APP_PORT:-3000}:3000"
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://circleica:circleica@db:5432/circleica}
-      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-}
+      DATABASE_URL: "${DATABASE_URL:?DATABASE_URL is required in production — compose no longer injects a default containing the db password}"
+      # ⚠️ NEXTAUTH_SECRET 必须显式提供：生产 compose 不再留空 + 自动生成。
+      #    自动生成的密钥在容器重建后失效（用户被全部踢下线），且无法审计。
+      NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:?NEXTAUTH_SECRET is required in production — generate with openssl rand -base64 48}"
       NEXTAUTH_URL: ${NEXTAUTH_URL:-}
       PORT: "3000"
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
@@ -114,7 +129,6 @@ services:
       R2_BUCKET_NAME: ${R2_BUCKET_NAME:-}
       R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
       R2_ENDPOINT: ${R2_ENDPOINT:-}
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
       # 服务端 / Edge 运行时上报用；客户端用 NEXT_PUBLIC_SENTRY_DSN（构建期已内联，
       # 这里再给一份是为了 instrumentation.ts 的启用判断能读到统一值）。
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -123,6 +137,20 @@ services:
       SENTRY_PROJECT: ${SENTRY_PROJECT:-}
       # SENTRY_AUTH_TOKEN 只在构建期上传 sourcemap 用，运行时无需持有 → 不注入容器。
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+      # ── 邮件（服务端运行时读取）──
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_PROVIDER_ORDER: ${EMAIL_PROVIDER_ORDER:-}
+      # 邮件链接基址（服务端运行时读取，与 NEXTAUTH_URL 分开）
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+      # ── 限流 IP 信任开关（服务端运行时读取；默认全部不信任）──
+      TRUST_CF_CONNECTING_IP: ${TRUST_CF_CONNECTING_IP:-}
+      TRUST_X_REAL_IP: ${TRUST_X_REAL_IP:-}
+      TRUST_X_FORWARDED_FOR: ${TRUST_X_FORWARDED_FOR:-}
+      # ── Galvelica 运行时开关（服务端运行时读取，与 ingest 一次性脚本共用）──
+      GALVELICA_DOUJIN_ONLY: ${GALVELICA_DOUJIN_ONLY:-1}
+      GALVELICA_KEEP_RAW: ${GALVELICA_KEEP_RAW:-0}
+      MYMEMORY_EMAIL: ${MYMEMORY_EMAIL:-}
       UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-}
       UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
       # ── 可观测性（OpenTelemetry）──
@@ -155,12 +183,16 @@ services:
       db:
         condition: service_healthy
     environment:
-      PGPASSWORD: circleica
+      # ⚠️ 不再硬编码任何口令：PGPASSWORD 必须来自环境（.env 的 POSTGRES_PASSWORD），
+      #    未设置时 compose 直接报错退出，杜绝「备份账号 = 数据库口令 circleica」的暴露面。
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - backup PGPASSWORD must come from env, never hardcoded}
+      POSTGRES_USER: ${POSTGRES_USER:-circleica}
+      POSTGRES_DB: ${POSTGRES_DB:-circleica}
     volumes:
       - backup_data:/backups
     entrypoint: >
       sh -c '
-      echo "0 3 * * * pg_dump -h db -U circleica circleica | gzip > /backups/circleica-$$(date +\%Y\%m\%d-\%H\%M\%S).sql.gz && find /backups -name \"circleica-*.sql.gz\" -mtime +7 -delete" | crontab -; crond -f -l 2
+      echo "0 3 * * * pg_dump -h db -U ${POSTGRES_USER} -d ${POSTGRES_DB} | gzip > /backups/circleica-$$(date +\%Y\%m\%d-\%H\%M\%S).sql.gz && find /backups -name \"circleica-*.sql.gz\" -mtime +7 -delete" | crontab -; crond -f -l 2
       '
     networks:
       - circleica

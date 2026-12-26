@@ -10,6 +10,7 @@ import { formatZhDate } from "@/lib/date"
 import { prisma } from "@/lib/prisma"
 import { cache, cacheKey } from "@/lib/redis"
 import { isNumericId } from "@/lib/serial-id"
+import { requireSiteBaseUrl } from "@/lib/site-url"
 import { Tag } from "@/components/ui/tag"
 import { TagRow } from "@/components/tag-row"
 import { Download, Eye, Heart } from "lucide-react"
@@ -193,7 +194,8 @@ export default async function GameDetailPage({
   }))
 
   // JSON-LD 结构化数据
-  const BASE = process.env.NEXTAUTH_URL ?? "http://localhost:3000"
+  // 生产环境缺失基址时在此抛错（不静默回退 localhost），见 src/lib/site-url.ts
+  const BASE = requireSiteBaseUrl()
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",

@@ -12,6 +12,7 @@ import { CacheTag, gameTag } from "@/lib/cache-tags"
 import { logger } from "@/lib/logger"
 import { ensurePresetTagGroups } from "@/lib/preset-tag-groups"
 import { cache } from "@/lib/redis"
+import { invalidateHomeStats } from "@/lib/home-stats"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { slugify } from "@/lib/slug"
 
@@ -205,6 +206,8 @@ export const adminGameService = {
     }
 
     await logAudit({ userId: publisherId, action: "game.create", target: game.id, detail: `《${game.title}》` })
+    // 首页动态卡「本周新增」依赖 Game.createdAt：创建即发布时写后失效统计缓存
+    if (data.isPublished === true) invalidateHomeStats().catch(() => {})
     return game
   },
 
@@ -315,6 +318,9 @@ export const adminGameService = {
     // A-8：详情页 Data Cache 失效（cache tag 机制，统一命名见 cache-tags.ts）
     revalidateTag(gameTag(id), { expire: 0 })
     revalidateTag(CacheTag.gameDetail, { expire: 0 })
+
+    // 首页动态卡「本周新增」：由未发布转为已发布时写后失效统计缓存
+    if (data.isPublished === true && prev.isPublished !== true) invalidateHomeStats().catch(() => {})
 
     // 导入可能 upsert 出新 Creator：事务提交后再清后台创作者列表缓存（不在事务内删缓存）
     if (createdNewCreators) {

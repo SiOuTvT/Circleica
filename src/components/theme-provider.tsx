@@ -1,9 +1,7 @@
 "use client"
 
 import { applyThemeTokens, resolveTokens } from "@/lib/theme-colors"
-import { logger } from "@/lib/logger"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
-import { apiFetchSafe } from "@/lib/api-client"
 
 export interface FullThemeSettings {
   themeColor: string
@@ -21,14 +19,12 @@ interface ThemeContextType {
   applyAll: (s: FullThemeSettings) => void
 }
 
-const DEFAULT_SETTINGS: FullThemeSettings = {
+export const DEFAULT_SETTINGS: FullThemeSettings = {
   themeColor: "#4C7E96",
   themeRadius: 12,
   themeShadowIntensity: 50,
   themeAlpha: 15,
 }
-
-const STORAGE_KEY = "site-theme-settings"
 
 const ThemeContext = createContext<ThemeContextType>({
   settings: DEFAULT_SETTINGS,
@@ -59,64 +55,34 @@ function doApply(s: FullThemeSettings) {
   document.documentElement.style.setProperty("--theme-alpha", `${(s.themeAlpha ?? 15)}%`)
 }
 
-export function ThemeProvider({ children, initialThemeColor }: { children: ReactNode; initialThemeColor?: string }) {
-  // 初值对齐服务端下发的主题色（layout.tsx 已通过 <html> 内联 style 直出），
-  // 避免水合前用 DEFAULT_SETTINGS 错值经 MutationObserver 重画一帧导致闪烁。
-  const [settings, setSettings] = useState<FullThemeSettings>({
-    ...DEFAULT_SETTINGS,
-    themeColor: initialThemeColor ?? DEFAULT_SETTINGS.themeColor,
-  })
-  const [, setLoaded] = useState(false)
+/**
+ * 主题提供者（ThemeProvider）
+ *
+ * 主题四维设置（颜色 / 圆角 / 阴影 / 透明度）全部由服务端在根 layout 直出：
+ * - 颜色：resolveThemeTokens 派生令牌经 <html> 内联 style + <style> 首帧即正确；
+ * - 圆角 / 阴影 / 透明度：layout 直接写入 --theme-radius / --theme-shadow-intensity /
+ *   --theme-alpha 三个 CSS 变量（见 layout.tsx 的 themeVars）。
+ *
+ * 因此本组件**不再做客户端回源 fetch**（此前 mount 时 GET /api/site-settings 有两个问题：
+ * 1) dev 下 reactStrictMode 的 effect 双调用会让首个请求被自己的 cleanup abort 成
+ *    net::ERR_ABORTED，每页一次纯噪声请求；2) /api/site-settings 的公开白名单
+ *    PUBLIC_SETTING_KEYS 根本不含 themeRadius/themeShadowIntensity/themeAlpha，
+ *    回源永远拿不到这三个值，颜色又已由服务端内联 —— 整条请求纯冗余）。
+ * 服务端是权威来源：后台保存后 router.refresh() 会让 layout 重渲染并下发新值。
+ */
+export function ThemeProvider({
+  children,
+  initialSettings,
+}: {
+  children: ReactNode
+  initialSettings?: FullThemeSettings
+}) {
+  const [settings, setSettings] = useState<FullThemeSettings>(initialSettings ?? DEFAULT_SETTINGS)
 
-  // Fetch from server on mount；API 为权威来源，localStorage 仅作 API 不可达时的回退
+  // 水合后应用一次服务端下发的完整设置（幂等：变量值与服务端内联一致，无闪烁）。
   useEffect(() => {
-    const controller = new AbortController()
-    apiFetchSafe<{
-      data?: {
-        themeColor?: string
-        themeRadius?: number
-        themeShadowIntensity?: number
-        themeAlpha?: number
-      }
-    }>("/api/site-settings", { signal: controller.signal })
-      .then(({ ok, data }) => {
-        // 注意：apiFetchSafe 返回的是完整响应体 { success, data }，
-        // 真实字段在 data.data 里，少解一层会让初始主题色永远是默认值。
-        const inner = data?.data
-        if (ok && inner?.themeColor) {
-          const s: FullThemeSettings = {
-            themeColor: inner.themeColor,
-            themeRadius: inner.themeRadius ?? 12,
-            themeShadowIntensity: inner.themeShadowIntensity ?? 50,
-            themeAlpha: inner.themeAlpha ?? 15,
-          }
-          setSettings(s)
-          doApply(s)
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(s))
-          document.documentElement.setAttribute("data-theme", "custom")
-        }
-        // API 正常返回但无 themeColor（未初始化/DB 无数据）：
-        // 保持服务端下发的颜色（ThemeScript 已在 <head> 中设置好），
-        // 不信任可能陈旧的 localStorage（避免重装后残留值覆盖默认薄荷）。
-      })
-      .catch(() => {
-        // 网络断开时回退 localStorage
-        try {
-          const cached = localStorage.getItem(STORAGE_KEY)
-          if (cached) {
-            const parsed = JSON.parse(cached) as FullThemeSettings
-            if (parsed.themeColor) {
-              setSettings(parsed)
-              doApply(parsed)
-              document.documentElement.setAttribute("data-theme", "custom")
-            }
-          }
-        } catch (err) { logger.api.warn("[ThemeProvider] fallback localStorage failed", { error: err instanceof Error ? err.message : String(err) }) }
-      })
-      .finally(() => setLoaded(true))
-
-    return () => controller.abort()
-  }, [])
+    doApply(settings)
+  }, [settings])
 
   // Re-apply on dark/light toggle
   useEffect(() => {
@@ -129,9 +95,6 @@ export function ThemeProvider({ children, initialThemeColor }: { children: React
     setSettings(prev => {
       const next = { ...prev, ...patch }
       doApply(next)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-      // 设置 data-theme 属性
-      document.documentElement.setAttribute("data-theme", "custom")
       return next
     })
   }, [])
@@ -143,9 +106,6 @@ export function ThemeProvider({ children, initialThemeColor }: { children: React
   const applyAll = useCallback((s: FullThemeSettings) => {
     setSettings(s)
     doApply(s)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s))
-    // 设置 data-theme 属性
-    document.documentElement.setAttribute("data-theme", "custom")
   }, [])
 
   const value = useMemo(() => ({ settings, setColor, setRadius, setShadowIntensity, setAlpha, applyAll }), [settings, setColor, setRadius, setShadowIntensity, setAlpha, applyAll])

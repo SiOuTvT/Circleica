@@ -97,6 +97,17 @@ export const GameCard = memo(function GameCard({
     })
   const statusBadge = useStatusBadge(game.status)
 
+  /** 无资源标签时的次要 meta 行（circle/year 不在 GameCardData 中，退化为 状态/更新日期）。
+   *  目的：无标签卡片不再「标题—大空洞—贴底统计」，让等高网格的每张卡都有结构化第二行。 */
+  const metaBits: string[] = []
+  if (statusBadge) metaBits.push(statusBadge)
+  const updated = game.updatedAt ?? game.createdAt
+  if (updated) {
+    const d = new Date(updated)
+    if (!Number.isNaN(d.getTime())) metaBits.push(`${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}`)
+  }
+  const hasMetaLine = showTags && paramTags.length === 0 && metaBits.length > 0
+
   const sizes = "(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
   // VNDB 图片经常导致 next/image 代理500，直接使用原生 img 加载
   const isExternalImage = coverSrc && (coverSrc.includes("vndb.org") || coverSrc.includes("steamstatic.com"))
@@ -199,6 +210,14 @@ export const GameCard = memo(function GameCard({
               >
                 {tag.name}
               </span>
+            ))}
+          </div>
+        )}
+        {/* 无标签卡的结构化第二行：状态/更新日期，填平标题与贴底统计之间的大空洞 */}
+        {hasMetaLine && (
+          <div className="game-card-meta mt-5 flex flex-shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-[11px] text-muted-foreground/80">
+            {metaBits.map((bit, i) => (
+              <span key={`m-${i}`}>{bit}</span>
             ))}
           </div>
         )}

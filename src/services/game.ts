@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma"
 import { gameResourceCreateSchema } from "@/lib/validations"
 import { checkAchievements } from "@/lib/achievements"
 import { resolveGameCuid } from "@/lib/serial-id"
+import { invalidateHomeStats } from "@/lib/home-stats"
 import type { Prisma, UserRole } from "@/generated/prisma/client"
 import { hasRole } from "@/lib/permissions"
 
@@ -167,6 +168,8 @@ export const gameService = {
     if (!gameCuid) throw new NotFoundError("游戏")
     const comment = await gameRepo.createComment(userId, gameCuid, content?.trim() || "", imageUrl, parentId)
     checkAchievements(userId).catch(() => {})
+    // 首页动态卡「本周评论」依赖 Comment.createdAt：写后失效统计缓存（顶部导航 router.refresh 已联动）
+    invalidateHomeStats().catch(() => {})
     // 通知游戏发布者（新评论）
     prisma.game
       .findUnique({ where: { id: gameCuid }, select: { publisherId: true } })
@@ -202,7 +205,7 @@ export const gameService = {
     // Zod 验证
     const parsed = gameResourceCreateSchema.parse(raw)
 
-    return withFlatUser(await gameRepo.createResource({
+    const resource = await gameRepo.createResource({
       gameId, userId,
       resourceName: parsed.resourceName ?? "",
       resourceNote: parsed.resourceNote ?? "",
@@ -218,7 +221,10 @@ export const gameService = {
           fileSize: e.fileSize ?? "",
         })),
       },
-    }))
+    })
+    // 首页动态卡「资源总数」依赖 GameResource 行数：写后失效统计缓存
+    invalidateHomeStats().catch(() => {})
+    return withFlatUser(resource)
   },
 
   async deleteResource(resourceId: string, userId: string, role: string) {

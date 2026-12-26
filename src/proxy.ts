@@ -1,9 +1,9 @@
-import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
 import { isSuperAdminRoute, hasRole, type UserRole } from "@/lib/permissions"
 import { enforceSameOrigin } from "@/lib/csrf"
 import { getRateLimit, getClientIP } from "@/lib/rate-limit"
 import { logger } from "@/lib/logger"
+import { readSessionToken } from "@/lib/session"
 
 // ─────────────────────────────────────────────────────────────
 // Next.js 16 起 `middleware` 文件约定已废弃，官方改用 `proxy`。
@@ -79,15 +79,8 @@ function buildCSP(nonce: string): string {
 // 页面内的 redirect 一律保留，作为纵深防御。
 const AUTH_REQUIRED_PATHS = new Set(["/profile", "/profile/edit", "/notifications", "/messages"])
 
-// getToken 的 salt 默认取 cookieName（见 @auth/core/jwt 的 `salt = cookieName`），
-// 而签发侧用的是 auth.ts 里 cookies.sessionToken.name。
-// 两处必须同名，否则解密静默失败、getToken 恒返回 null，
-// 表现为已登录用户被反复弹回登录页。改 cookie 名时务必同步这里。
-const SESSION_COOKIE_NAME = "circleica-session-token"
-
-function readToken(req: NextRequest) {
-  return getToken({ req, secret: process.env.NEXTAUTH_SECRET, cookieName: SESSION_COOKIE_NAME })
-}
+// readToken 的验签逻辑已抽到 @/lib/session（cookie 名与签发侧 auth.ts 同名，
+// 改 cookie 名时两处同步），此处直接复用，避免复验。
 
 /** 安全头。抽成函数是为了让重定向响应也能带上 —— 早前只有放行分支设置，
  *  守卫拦截产生的 3xx 一律裸奔，HSTS 也跟着丢，等于给降级攻击留了个窗口。 */
@@ -162,17 +155,20 @@ export async function proxy(req: NextRequest) {
   const isStateChanging =
     req.method === "POST" || req.method === "PUT" || req.method === "PATCH" || req.method === "DELETE"
 
+  // ── 登录态判定（验签）──
+  // 必须验签：仅凭 cookie / Bearer 头的「存在」不算已登录——伪造的 cookie 会绕过
+  // 下面的匿名限流。readSessionToken 走 next-auth getToken（JWE 解密 + 密钥校验），
+  // 伪造 / 过期 / 损坏一律 null = 匿名。未携带任何凭证时 getToken 零开销直接返回 null。
+  const sessionToken = await readSessionToken(req)
+
   // ── 匿名防爬 / 防刷（网站层 + API 层）──
-  // 仅对「未登录的 GET」生效：页面 HTML 与公开 API 数据接口是批量爬取 / 刷资源的主要面。
-  // 登录用户（会话 cookie）与 Bearer 调用方不受此匿名限流约束，避免误伤正常账户。
+  // 仅对「验签后确认未登录的 GET」生效：页面 HTML 与公开 API 数据接口是批量爬取 / 刷资源的主要面。
+  // 已登录用户（验签通过的会话 cookie）与 Bearer 调用方不受此匿名限流约束，避免误伤正常账户。
   // 仅当能解析出真实客户端 IP 时才限流；IP 无法解析（dev / 未正确配置回源头）时
   // fail-open，不拦截，避免误杀全体。更细的 Bot 识别交给 Cloudflare / WAF 层。
   const isGet = req.method === "GET"
-  const hasSession =
-    !!req.cookies.get(SESSION_COOKIE_NAME) ||
-    !!req.headers.get("authorization")?.startsWith("Bearer ")
   const isAuthApi = pathname.startsWith("/api/auth/")
-  if (isGet && !hasSession && !isAuthApi) {
+  if (isGet && !sessionToken && !isAuthApi) {
     const ip = getClientIP(req)
     if (ip !== "unknown") {
       const cfg = isPageRoute
@@ -241,15 +237,13 @@ export async function proxy(req: NextRequest) {
   // 但反向代理改写路径时仍可能带上）。
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname
   if (AUTH_REQUIRED_PATHS.has(normalizedPath)) {
-    const token = await readToken(req)
-    if (!token) return redirectTo(req, loginUrlFor(req, normalizedPath))
+    if (!sessionToken) return redirectTo(req, loginUrlFor(req, normalizedPath))
   }
 
   // 管理后台路由保护
   if (pathname.startsWith("/admin")) {
-    const token = await readToken(req)
-    if (!token) return redirectTo(req, loginUrlFor(req, pathname))
-    const role = token.role as string
+    if (!sessionToken) return redirectTo(req, loginUrlFor(req, pathname))
+    const role = sessionToken.role as string
     if (!hasRole(role as UserRole, "ADMIN")) {
       return redirectTo(req, new URL("/", req.url))
     }
@@ -265,11 +259,10 @@ export async function proxy(req: NextRequest) {
   // 一律 401/403，即使某个接口漏写内部校验也不会裸奔。
   // 具体的 SUPER_ADMIN 专属接口仍由各接口自身的 requireAdminRole("SUPER_ADMIN") 精确把关。
   if (pathname.startsWith("/api/admin")) {
-    const token = await readToken(req)
-    if (!token) {
+    if (!sessionToken) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
-    const role = token.role as string
+    const role = sessionToken.role as string
     if (!hasRole(role as UserRole, "ADMIN")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }

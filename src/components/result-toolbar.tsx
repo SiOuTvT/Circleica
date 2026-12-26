@@ -109,7 +109,8 @@ export function ResultToolbar({
           <Link
             key={f.key}
             href={buildHref(f.basePath, f.clearParams, {})}
-            className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-muted/70"
+            // 触控热区：移动端 ≥44 高（WCAG 2.5.5）——筛选 chip 是移除当前筛选的主控件
+            className="flex shrink-0 min-h-[44px] items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-muted/70 md:min-h-0"
           >
             {f.label}
             <X className="h-3 w-3 text-muted-foreground" strokeWidth={2} />
@@ -130,7 +131,8 @@ export function ResultToolbar({
               href={buildViewHref("grid")}
               aria-label="网格视图"
               className={cn(
-                "rounded-md p-1.5 transition-colors",
+                // 触控热区：移动端 44×44（WCAG 2.5.5），桌面保持 28 观感
+                "flex h-11 w-11 items-center justify-center rounded-md transition-colors md:h-7 md:w-7 md:p-0",
                 view === "grid" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -140,7 +142,7 @@ export function ResultToolbar({
               href={buildViewHref("list")}
               aria-label="列表视图"
               className={cn(
-                "rounded-md p-1.5 transition-colors",
+                "flex h-11 w-11 items-center justify-center rounded-md transition-colors md:h-7 md:w-7 md:p-0",
                 view === "list" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -153,7 +155,8 @@ export function ResultToolbar({
           <button
             type="button"
             onClick={() => setSortOpen((o) => !o)}
-            className="flex items-center gap-1 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            // 触控热区：移动端 ≥44 高（WCAG 2.5.5），桌面保持 py-2 观感
+            className="flex min-h-[44px] items-center gap-1 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground md:min-h-0"
           >
             {currentSortLabel}
             <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", sortOpen && "rotate-180")} strokeWidth={1.5} />

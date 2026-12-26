@@ -234,9 +234,9 @@ function LoginContent() {
               {/* 注册即代表同意本站规则与隐私政策 */}
               <p className="text-center text-xs text-muted-foreground">
                 注册即代表你同意
-                <Link href="/rules" className="text-foreground/80 underline underline-offset-2 hover:text-foreground">社区规则</Link>
+                <Link href="/rules" className="inline-flex items-center px-1 max-md:min-h-[44px] max-md:px-2 max-md:py-2 text-foreground/80 underline underline-offset-2 hover:text-foreground">社区规则</Link>
                 与
-                <Link href="/privacy" className="text-foreground/80 underline underline-offset-2 hover:text-foreground">隐私政策</Link>
+                <Link href="/privacy" className="inline-flex items-center px-1 max-md:min-h-[44px] max-md:px-2 max-md:py-2 text-foreground/80 underline underline-offset-2 hover:text-foreground">隐私政策</Link>
               </p>
             </form>
           )}

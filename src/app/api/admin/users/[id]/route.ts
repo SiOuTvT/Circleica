@@ -5,6 +5,7 @@ import { createPasswordResetToken } from "@/services/user"
 import { logAudit } from "@/lib/audit-log"
 import { logger } from "@/lib/logger"
 import { ValidationError } from "@/lib/errors"
+import { parseSiteUrl } from "@/lib/site-url"
 
 export const GET = withHandler(async (_req, ctx) => {
   await requireAdminRole()
@@ -34,8 +35,12 @@ export const POST = withHandler(async (_req, ctx) => {
   await requireAdminRole("SUPER_ADMIN")
   const { id } = await ctx!.params
 
-  const base = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "")
-  if (!base) throw new ValidationError("未配置站点地址，请先到「站点设置」填写站点 URL 后再生成重置链接")
+  // 与 sitemap/robots/邮件共用同一解析（site-url.ts），但此处是管理员操作 → 友好报错而非抛错
+  const base =
+    parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL) ??
+    parseSiteUrl(process.env.NEXTAUTH_URL) ??
+    parseSiteUrl(process.env.NEXT_PUBLIC_APP_URL)
+  if (!base) throw new ValidationError("未配置站点地址（NEXTAUTH_URL / NEXT_PUBLIC_SITE_URL），请先配置后再生成重置链接")
 
   const user = await adminUserService.getById(id)
   // 明文 token 只出现在这里的响应里，库里存的是哈希，也不进日志

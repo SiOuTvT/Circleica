@@ -87,7 +87,8 @@ function LangTabs({
               aria-selected={isActive}
               onClick={() => onChange(d.lang)}
               className={cn(
-                "inline-flex min-h-[28px] shrink-0 items-center text-sm font-medium transition-colors duration-150",
+                // 触控热区：移动端 ≥44 高（WCAG 2.5.5），桌面保持 28 观感不变
+                "inline-flex min-h-[44px] md:min-h-[28px] shrink-0 items-center text-sm font-medium transition-colors duration-150",
                 isActive
                   ? "text-foreground"
                   : "text-muted-foreground/60 hover:text-muted-foreground"
@@ -143,10 +144,11 @@ function Section({
           <span className="text-xs font-normal text-muted-foreground">({count})</span>
         )}
         {action && (
+          /* 「展开 / 收起」折叠开关：移动端触控热区 ≥44 高（实测曾仅 24×16，纯文字热区易误触） */
           <button
             type="button"
             onClick={action.onClick}
-            className="text-xs font-medium text-primary hover:opacity-80 transition-opacity"
+            className="inline-flex min-h-[44px] items-center justify-center px-3 text-xs font-medium text-primary hover:opacity-80 transition-opacity md:min-h-0"
           >
             {action.label}
           </button>
@@ -276,32 +278,35 @@ function CreatorsGrid({
 }: {
   creators: { id: string; slug?: string | null; role: string; name: string; avatar?: string | null; nameJa?: string | null }[]
 }) {
+  // 左栏仅 ~361px 宽（右侧档案卡占 360px）：桌面 3 列（非 4 列）+ 头像 h-8，文字列才容得下两行换行的全名；手机 2 列更宽松
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {creators.map((c) => (
         <a
           key={`${c.id}-${c.role}`}
           // slug 优先走新路由，缺失才回退旧兼容路由 /creators/{id}
           href={c.slug ? `/credits/creator/${encodeURIComponent(c.slug)}` : `/creators/${c.id}`}
-          className="group flex items-center gap-2.5 rounded-xl bg-secondary/40 p-3 transition duration-150 ease-in-out hover:bg-secondary/70"
+          className="group flex items-center gap-2 rounded-xl bg-secondary/40 p-2.5 transition duration-150 ease-in-out hover:bg-secondary/70"
         >
+          {/* 头像仅手机显示：桌面列宽有限（~117px），头像挤掉文字列会让长名再次截断 */}
           {c.avatar ? (
             <Image
               src={c.avatar}
               alt={c.name}
               width={40}
               height={40}
-              className="h-10 w-10 shrink-0 rounded-full object-cover"
+              className="h-8 w-8 shrink-0 rounded-full object-cover sm:hidden"
               unoptimized
             />
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary sm:hidden">
               {(c.nameJa || c.name)[0]}
             </div>
           )}
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary">{c.nameJa || c.name}</p>
-            <p className="mt-2 truncate text-xs text-muted-foreground">
+          <div className="min-w-0 flex-1">
+            {/* 桌面也允许两行换行显示全名（英文长名不再截断成 Charl...），整体缩到 13px 保持整齐 */}
+            <p className="text-[13px] font-medium leading-snug text-foreground transition-colors group-hover:text-primary line-clamp-2 whitespace-normal">{c.nameJa || c.name}</p>
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
               {roleLabel(c.role)}
             </p>
           </div>
