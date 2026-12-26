@@ -11,13 +11,14 @@ import { ForbiddenError } from "./errors"
  * 行为约定（有意选择更安全的分支）：
  * - SETUP_TOKEN 已配置：请求必须携带等值令牌（请求头 `x-setup-token`），
  *   比较使用常量时间算法（两侧先 SHA-256 摘要再 timingSafeEqual，避免长度/前缀侧信道）。
- * - SETUP_TOKEN 未配置：仅在「数据库尚无任何用户 且 请求来自 localhost」时放行。
- *   这是刻意收紧的默认值 —— 未配置令牌时绝不对公网裸奔；生产部署必须配置
- *   SETUP_TOKEN，否则初始化接口对非本机来源一律 403（localhost 便利仅服务于
- *   本地开发/内网首启场景）。
+ * - SETUP_TOKEN 未配置：仅在「非生产环境 且 数据库尚无任何用户 且 请求来自 localhost」
+ *   时放行。生产环境（NODE_ENV=production）下未配置令牌一律 403，无任何兜底 ——
+ *   Host 与 X-Forwarded-For 均可被直接暴露的部署伪造，本机判定不可作为生产鉴权依据，
+ *   否则空库裸奔可被远程抢注 SUPER_ADMIN。
  *
- * 本地判定基于 Host 头与 X-Forwarded-For 最右段（经可信代理覆写后的对端地址），
- * 两者都要求命中回环地址才认为来自 localhost；任一缺失即视为非本机。
+ * 本地判定基于 Host 头或 X-Forwarded-For 最右段（经可信代理覆写后的对端地址），
+ * 任一命中回环地址即认为来自 localhost；两者皆缺失视为非本机（fail-closed）。
+ * 注意这是弱证据，仅在非生产环境作为便利，不构成生产可信边界。
  */
 
 export const SETUP_TOKEN_HEADER = "x-setup-token"
@@ -69,7 +70,13 @@ export async function assertSetupAuthorized(req: Request | Headers): Promise<voi
     return
   }
 
-  // 未配置 SETUP_TOKEN：只允许「尚无任何用户 且 请求来自 localhost」的本地初始化。
+  // 未配置 SETUP_TOKEN：生产环境无条件拒绝 —— localhost 判定可被伪造的头绕过，
+  // 空库裸奔的 setup 接口绝不能对公网开放。
+  if (process.env.NODE_ENV === "production") {
+    throw new ForbiddenError("生产环境未配置初始化令牌（SETUP_TOKEN），禁止通过 setup 接口初始化")
+  }
+
+  // 非生产环境：允许「尚无任何用户 且 请求来自 localhost」的本地初始化（开发便利）。
   const userCount = await prisma.user.count()
   if (userCount > 0) {
     throw new ForbiddenError("站点已有用户，未配置初始化令牌时禁止初始化")

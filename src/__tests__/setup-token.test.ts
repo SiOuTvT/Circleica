@@ -45,11 +45,17 @@ function makeReq(token?: string, host = "localhost:3000") {
 
 describe("SEC-G T02 setup 初始化令牌门禁", () => {
   const originalToken = process.env.SETUP_TOKEN
+  const originalNodeEnv = process.env.NODE_ENV
+
+  function setNodeEnv(value: string | undefined) {
+    (process.env as Record<string, string | undefined>).NODE_ENV = value
+  }
 
   afterEach(() => {
     // 恢复环境，测试之间互不污染
     if (originalToken === undefined) delete process.env.SETUP_TOKEN
     else process.env.SETUP_TOKEN = originalToken
+    setNodeEnv(originalNodeEnv)
   })
 
   it("配置了 SETUP_TOKEN 但请求未携带令牌 → 403", async () => {
@@ -105,5 +111,32 @@ describe("SEC-G T02 setup 初始化令牌门禁", () => {
     // 已初始化站点仍然硬锁定（403），但错误来自锁定检查而非令牌门禁
     expect(res.status).toBe(403)
     expect((await res.json()).error).toContain("锁定")
+  })
+
+  it("生产环境（NODE_ENV=production）+ 未配置 SETUP_TOKEN + 回环 Host/X-Forwarded-For → 无条件 403", async () => {
+    jest.clearAllMocks()
+    setNodeEnv("production")
+    delete process.env.SETUP_TOKEN
+    const { prisma } = await import("@/lib/prisma")
+    ;(prisma.user.count as jest.Mock).mockResolvedValue(0)
+    ;(prisma.siteSetting.findUnique as jest.Mock).mockResolvedValue({ value: "false" })
+    const res = await POST(
+      new NextRequest("http://localhost:3000/api/setup", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          host: "localhost:3000",
+          "x-forwarded-for": "127.0.0.1, 203.0.113.9",
+        },
+        body: JSON.stringify(VALID_BODY),
+      }),
+      { params: Promise.resolve({}) },
+    )
+    expect(res.status).toBe(403)
+    const body = await res.json()
+    expect(body.code).toBe("FORBIDDEN")
+    // 门禁直接拒绝，且不应再查库（未走到锁定检查）
+    expect(prisma.user.count).not.toHaveBeenCalled()
+    expect(body.error).toContain("SETUP_TOKEN")
   })
 })
