@@ -147,6 +147,8 @@ export const rateLimits = {
   auth: { windowMs: 60_000, maxRequests: 5, message: "登录尝试次数过多，请 1 分钟后再试" },
   /** 注册限制：每小时 3 次 */
   register: { windowMs: 3_600_000, maxRequests: 3, message: "注册次数过多，请 1 小时后再试" },
+  /** 初始化（setup）限制：每小时 5 次（初始化是低频一次性操作，同时防令牌爆破） */
+  setup: { windowMs: 3_600_000, maxRequests: 5, message: "初始化操作过于频繁，请稍后再试" },
   /** 评论限制：每分钟 10 次 */
   comment: { windowMs: 60_000, maxRequests: 10, message: "评论发布过于频繁，请稍后再试" },
   /** 文件上传限制：每小时 20 次 */

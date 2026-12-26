@@ -2,8 +2,10 @@ import { withHandler, json } from "@/lib/api-handler"
 import { prisma } from "@/lib/prisma"
 import { writeFile, mkdir } from "fs/promises"
 import path from "path"
-import { ValidationError, ForbiddenError } from "@/lib/errors"
+import { ValidationError, ForbiddenError, RateLimitError } from "@/lib/errors"
 import crypto from "crypto"
+import { checkRateLimit, rateLimits } from "@/lib/rate-limit"
+import { assertSetupAuthorized } from "@/lib/setup-token"
 
 const MAX_SIZE = 2 * 1024 * 1024 // 2MB
 // SVG 已移除 — 可嵌入脚本导致 XSS
@@ -15,6 +17,13 @@ const ALLOWED_TYPES: Record<string, string> = {
 }
 
 export const POST = withHandler(async (req) => {
+  // SEC-G 限流：初始化上传按 IP 限流。
+  const rl = await checkRateLimit(rateLimits.setup)
+  if (!rl.success) throw new RateLimitError(rateLimits.setup.message ?? "请求过于频繁，请稍后再试", rl.reset)
+
+  // SEC-G 初始化令牌：与 /api/setup 同口径拒绝未授权调用（初始化 logo 也走 setup 令牌）。
+  await assertSetupAuthorized(req)
+
   // 防止已初始化站点使用此接口
   const initialized = await prisma.siteSetting.findUnique({
     where: { key: "initialized" },

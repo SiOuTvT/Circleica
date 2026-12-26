@@ -76,14 +76,15 @@ export const authService = {
       }
     }
 
-    const isFirstUser = userCount === 0
-
+    // SEC-G（T02）：注册不再授予首个用户 SUPER_ADMIN —— 站长只能通过带
+    // SETUP_TOKEN 的 /api/setup 初始化接口创建（SUPER_ADMIN 唯一入口），
+    // 普通注册一律 USER，无论站点上有多少用户、是否为第一个注册者。
     // 读取邮件验证配置（在创建用户前，避免创建后无法发送邮件）
     const [verifySetting, welcomeSetting] = await Promise.all([
       prisma.siteSetting.findUnique({ where: { key: "email_verification_enabled" }, select: { value: true } }),
       prisma.siteSetting.findUnique({ where: { key: "send_welcome_email" }, select: { value: true } }),
     ])
-    const needVerify = verifySetting?.value === "true" && !isFirstUser
+    const needVerify = verifySetting?.value === "true"
     const needWelcome = welcomeSetting?.value === "true"
 
     // 如果需要发送邮件，检查邮件服务是否配置
@@ -94,8 +95,8 @@ export const authService = {
       // 仅欢迎邮件未配置时不阻断注册，仅跳过
     }
 
-    const role = isFirstUser ? "SUPER_ADMIN" : "USER"
-    const emailVerified = isFirstUser ? true : false
+    const role = "USER"
+    const emailVerified = false
     const user = await userRepo.create({ username, email, password: hashed, role, emailVerified })
 
     if (needVerify) {

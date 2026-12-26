@@ -41,6 +41,8 @@ interface FormData {
   email: string
   password: string
   confirmPassword: string
+  /** SEC-G：服务器配置 SETUP_TOKEN 时必填；未配置可留空（仅 localhost 初始化） */
+  setupToken: string
 }
 
 const INITIAL: FormData = {
@@ -56,6 +58,7 @@ const INITIAL: FormData = {
   email: "",
   password: "",
   confirmPassword: "",
+  setupToken: "",
 }
 
 const STEPS = [
@@ -67,6 +70,7 @@ const STEPS = [
 
 function friendlyError(msg: string): string {
   if (msg.includes("already_initialized") || msg.includes("已完成初始化")) return "站点已初始化，请勿重复操作"
+  if (msg.includes("初始化令牌")) return "初始化令牌无效或未配置 SETUP_TOKEN，请检查后重试"
   if (msg.includes("unique") || msg.includes("duplicate")) return "数据冲突，请检查输入是否重复"
   if (msg.includes("timeout") || msg.includes("ETIMEDOUT")) return "网络超时，请检查网络后重试"
   if (msg.includes("fetch")) return "网络连接失败，请检查网络"
@@ -183,7 +187,12 @@ export function SetupWizard() {
     try {
       const fd = new FormData()
       fd.append("file", file)
-      const res = await fetch("/api/setup/upload", { method: "POST", body: fd })
+      // SEC-G：setup 上传同样需要初始化令牌
+      const res = await fetch("/api/setup/upload", {
+        method: "POST",
+        body: fd,
+        headers: form.setupToken.trim() ? { "x-setup-token": form.setupToken.trim() } : undefined,
+      })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "上传失败")
       update("siteLogo", data.data.url)
@@ -223,8 +232,10 @@ export function SetupWizard() {
     setSubmitStage(0)
     const stageTimer = setInterval(() => setSubmitStage(p => Math.min(p + 1, SUBMIT_STAGES.length - 1)), 800)
     try {
+      const setupToken = form.setupToken.trim()
       const { ok, error } = await apiFetchSafe("/api/setup", {
         method: "POST",
+        headers: setupToken ? { "x-setup-token": setupToken } : undefined,
         body: {
           siteName: form.siteName.trim(),
           siteDescription: form.siteDescription.trim(),
@@ -513,6 +524,9 @@ export function SetupWizard() {
                     </Field>
                     <Field label="邮箱" hint="可选。用于密码重置，暂时不填可以之后在后台补充">
                       <input className={inputBase} type="email" value={form.email} onChange={e => update("email", e.target.value)} placeholder="admin@example.com（可选）" />
+                    </Field>
+                    <Field label="初始化令牌" hint="服务器配置了 SETUP_TOKEN 时必填；未配置时可留空（仅限本机初始化）">
+                      <input className={inputBase} type="password" value={form.setupToken} onChange={e => update("setupToken", e.target.value)} placeholder="SETUP_TOKEN（可选）" autoComplete="off" />
                     </Field>
                     <Field label="密码" required>
                       <div className="relative">
