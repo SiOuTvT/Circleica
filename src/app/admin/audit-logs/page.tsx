@@ -183,9 +183,15 @@ export default async function AdminAuditLogsPage({
             key: "user",
             label: "操作者",
             width: "140px",
-            render: (log) => (
-              <span className="block truncate" title={log.user.username}>{log.user.username}</span>
-            ),
+            render: (log) => {
+              // userId 可空（用户删除后 SetNull，迁移 20261227200000）：保留审计轨迹但无账号可显示
+              const name = log.user?.username
+              return (
+                <span className="block truncate" title={name ?? "已注销用户"}>
+                  {name ?? "已注销用户"}
+                </span>
+              )
+            },
           },
           {
             key: "action",

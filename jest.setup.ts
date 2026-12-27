@@ -127,6 +127,8 @@ jest.mock("@/lib/prisma", () => ({
   prisma: prismaMock,
   realPrisma: prismaMock,
   Prisma,
+  // API 包装层读取的离线状态（测试环境恒在线，不给响应打降级头）
+  getDbOfflineState: () => ({ online: true, since: null }),
 }))
 
 // 覆盖测试文件直接 import { Prisma } from "@/generated/prisma/client" 的路径

@@ -20,12 +20,16 @@ export const PUT = withHandler(async (req, ctx) => {
   const { id } = await ctx!.params
   const body = await safeParseJson(req)
 
-  // 两个互不干扰的分支：带 role 改角色，带 newPassword 重置密码
+  // 三个互不干扰的分支：role 改角色，newPassword 重置密码，banned 封禁/解封
   if (body.role !== undefined) {
     return json(await adminUserService.updateRole(id, body.role, auth.role))
   }
   if (body.newPassword !== undefined) {
     return json(await adminUserService.resetPasswordById(id, String(body.newPassword)))
+  }
+  if (body.banned !== undefined) {
+    if (typeof body.banned !== "boolean") throw new ValidationError("banned 必须为布尔值")
+    return json(await adminUserService.setBanStatus(id, body.banned, body.banReason ?? null, auth.role, auth.userId))
   }
   throw new ValidationError("没有要修改的内容")
 })

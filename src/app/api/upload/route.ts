@@ -6,6 +6,7 @@ import { ValidationError, RateLimitError } from "@/lib/errors"
 import { checkRateLimit, rateLimits } from "@/lib/rate-limit"
 import sharp from "sharp"
 import { verifyImageSignature } from "@/lib/image-signature"
+import { sanitizeImage } from "@/lib/image-sanitize"
 
 /**
  * POST /api/upload
@@ -49,22 +50,25 @@ export const POST = withHandler(async (req) => {
   }
 
   // 验证图片完整性
-  const metadata = await sharp(buffer).metadata()
   if (buffer.length < 100) {
     throw new ValidationError("图片文件过小，可能已损坏")
   }
+  const metadata = await sharp(buffer).metadata()
   if (!metadata.width) {
     throw new ValidationError("无法读取图片尺寸，文件可能已损坏")
   }
 
-  // 上传
+  // 服务端消毒：剥离 EXIF/恶意元数据（JPEG/PNG/WebP/AVIF 重编码；GIF 直通，无 EXIF 面）
+  const sanitized = await sanitizeImage(buffer, file.type)
+
+  // 上传（消毒后的字节）
   const storage = getStorage()
-  const result = await storage.upload(buffer, "images", ext)
+  const result = await storage.upload(sanitized.buffer, "images", ext)
 
   return json({
     url: result.url,
     key: result.key,
-    size: file.size,
+    size: sanitized.size,
     type: file.type,
   })
 })

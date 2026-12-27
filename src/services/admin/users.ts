@@ -68,6 +68,29 @@ export const adminUserService = {
     return result
   },
 
+  /**
+   * 封禁 / 解封用户。封禁即时吊销其所有会话（auth.ts 的 jwt callback 检出 banned → 清 cookie），
+   * 并封死重新登录（authorize 拒绝）。解封不清 tokenVersion（防解封后老会话复活——如需彻底重置可再调 resetPassword）。
+   */
+  async setBanStatus(id: string, banned: boolean, reason: string | null, callerRole: UserRole, callerId: string) {
+    const user = await adminUserRepo.findBasic(id)
+    if (!user) throw new NotFoundError("用户")
+    if (user.id === callerId) throw new ValidationError("不能封禁自己")
+    const result = await prisma.user.update({
+      where: { id },
+      data: { banned, banReason: banned ? (reason?.trim() || null) : null },
+      select: { id: true, username: true, role: true, banned: true, banReason: true },
+    })
+    await invalidateAdminUsersCache()
+    await logAudit({
+      userId: "ADMIN",
+      action: banned ? "user.ban" : "user.unban",
+      target: id,
+      detail: `《${user.username}》${banned ? `封禁${reason ? `：${reason}` : ""}` : "解封"}`,
+    }).catch((e) => logger.system.error("[Audit] 审计日志写入失败", e))
+    return result
+  },
+
   async delete(id: string, callerRole: UserRole, callerId: string) {
     const user = await adminUserRepo.findBasic(id)
     if (!user) throw new NotFoundError("用户")
@@ -103,7 +126,8 @@ export const adminUserService = {
     // select 必须写：不写的话返回值会带 password 哈希并被路由 json() 吐出去
     const result = await prisma.user.update({
       where: { id },
-      data: { password: hashed },
+      // 管理员重置密码同样吊销既有会话（改密处 tokenVersion 自增）
+      data: { password: hashed, tokenVersion: { increment: 1 } },
       select: { id: true, username: true, role: true },
     })
     await invalidateAdminUsersCache()

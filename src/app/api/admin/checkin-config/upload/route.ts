@@ -3,6 +3,7 @@ import { requireAdminRole } from "@/lib/auth-context"
 import { ValidationError } from "@/lib/errors"
 import { getStorage } from "@/lib/storage"
 import sharp from "sharp"
+import { sanitizeImage } from "@/lib/image-sanitize"
 
 // 白名单 MIME（与公共 /api/upload 一致）。显式排除 image/svg+xml：
 // SVG 可内嵌脚本，即使扩展名被改成 jpg，若被当作 image/svg+xml 服务仍可能触发存储型 XSS。
@@ -35,16 +36,19 @@ export const POST = withHandler(async (req) => {
   const buffer = Buffer.from(await file.arrayBuffer())
 
   // 用 sharp 验证图片内容完整（拒绝伪装成图片的脚本/超小文件）
-  const metadata = await sharp(buffer).metadata()
   if (buffer.length < 100) {
     throw new ValidationError("图片文件过小，可能已损坏")
   }
+  const metadata = await sharp(buffer).metadata()
   if (!metadata.width) {
     throw new ValidationError("无法读取图片尺寸，文件可能已损坏")
   }
 
+  // 服务端消毒：剥离 EXIF/恶意元数据（与公共 /api/upload 同口径）
+  const sanitized = await sanitizeImage(buffer, file.type)
+
   const storage = getStorage()
-  const result = await storage.upload(buffer, "checkin", ext)
+  const result = await storage.upload(sanitized.buffer, "checkin", ext)
 
   return json({ url: result.url })
 })

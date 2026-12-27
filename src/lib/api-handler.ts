@@ -21,6 +21,8 @@ import { Prisma } from "@/generated/prisma/client"
 import { SpanStatusCode } from "@opentelemetry/api"
 import * as Sentry from "@sentry/nextjs"
 import { AppError, RateLimitError, NotFoundError, ConflictError, ValidationError } from "./errors"
+import { getDbOfflineState } from "./prisma"
+import { databaseDegradedSignal } from "./health-status"
 import { logger } from "./logger"
 import { withActiveSpan, recordRequest, recordError, getActiveTraceContext } from "./telemetry"
 import { runWithRequestContext } from "./request-context"
@@ -164,6 +166,16 @@ export function withHandler(handler: RouteHandler): RouteHandler {
           // B-23：统一回显 x-request-id 响应头 + 输出 access log（便于反向代理/日志关联排障）
           const emit = (res: NextResponse): NextResponse => {
             res.headers.set("x-request-id", requestId)
+            // 数据库离线降级时给所有 API 响应打标，让网关/监控/前端能识别
+            // 「当前返回的是假空数据」而非真实数据（同步读内存标志，零额外查询）。
+            // 防御式读取：prisma 模块被部分 mock 的环境（单测）缺该导出时静默跳过打标。
+            try {
+              if (databaseDegradedSignal(getDbOfflineState().online)) {
+                res.headers.set("x-database-degraded", "1")
+              }
+            } catch {
+              /* 离线状态读取失败不阻塞业务响应 */
+            }
             logger.api.info("access", {
               requestId,
               method: req.method,

@@ -349,6 +349,15 @@ function buildPrismaProxy(real: unknown, forceMock = false) {
 
 export const prisma = buildPrismaProxy(realPrisma) as unknown as PrismaClient
 
+/**
+ * 当前离线降级状态（供 /api/health 与 API 响应头向监控/前端暴露「假空数据」事实）。
+ * - online=true：数据库正常，读写全走真实 Prisma；
+ * - online=false：处于离线降级窗口，读查询返回空结果、写操作 503 —— 页面看似正常实为假空。
+ */
+export function getDbOfflineState(): { online: boolean; since: number | null } {
+  return { online: offlineState.since === 0, since: offlineState.since === 0 ? null : offlineState.since }
+}
+
 // 优雅关闭
 if (typeof process !== "undefined") {
   const shutdown = () => {

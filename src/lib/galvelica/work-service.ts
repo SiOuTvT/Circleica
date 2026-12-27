@@ -686,6 +686,18 @@ export async function createDraftGameFromWork(workId: string): Promise<string> {
   }
 
   const vndbSource = work.sources.find((s) => s.source === "VNDB")
+  const draftVndbId = vndbSource?.externalId ?? ""
+  // vndbId 唯一性预检：非空 vndbId 全库唯一（迁移 20261227200000 部分唯一索引兜底）。
+  // 重复时提前给出可读错误，避免裸 P2002 抛出给收录审核流程。
+  if (draftVndbId) {
+    const dup = await prisma.game.findFirst({
+      where: { vndbId: draftVndbId },
+      select: { id: true, title: true },
+    })
+    if (dup) {
+      throw new Error(`VNDB ID ${draftVndbId} 已存在主站游戏《${dup.title}》（id=${dup.id}），无法重复建草稿`)
+    }
+  }
   const status: GameStatus = VALID_GAME_STATUS.includes(work.status as GameStatus)
     ? (work.status as GameStatus)
     : "FINISHED"

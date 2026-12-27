@@ -4,13 +4,15 @@ import { unstable_cache } from "next/cache"
 import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { getRateLimit, getClientIP, rateLimits } from "@/lib/rate-limit"
+import { shouldRevokeSession } from "@/lib/session-revocation"
 
-// 请求级缓存：同一请求内多次 auth() 调用只查一次 DB
+// 请求级缓存：同一请求内多次 auth() 调用只查一次 DB；跨请求 30s 收敛（角色/封禁/令牌版本变更最迟 30s 生效）
 const getCachedUser = unstable_cache(
   async (id: string) => {
     return prisma.user.findUnique({
       where: { id },
-      select: { avatar: true, avatarFrameId: true, serialId: true, composedAvatarUrl: true, role: true, emailVerified: true },
+      // banned/tokenVersion：会话吊销（封禁即时踢出 + 改密码使既有会话失效）
+      select: { avatar: true, avatarFrameId: true, serialId: true, composedAvatarUrl: true, role: true, emailVerified: true, banned: true, tokenVersion: true },
     })
   },
   ["session-user"],
@@ -40,6 +42,10 @@ declare module "next-auth" {
     name?: string
     role?: string
     isEmailVerified?: boolean
+    /** 签发时的 tokenVersion；与服务端不一致即吊销（密码变更/封禁） */
+    version?: number
+    /** 签发时是否已封禁（纵深：正常签发路径不会为 true） */
+    banned?: boolean
   }
 }
 
@@ -112,6 +118,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }
         }
 
+        // 封禁用户不允许登录（纵深：即使有未过期的旧会话，也进不来新会话）
+        if (user.banned) return null
+
         return {
           id: user.id,
           name: user.username,
@@ -119,6 +128,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           image: user.avatar ?? null,
           role: user.role,
           emailVerified: user.emailVerified,
+          // 会话吊销凭据：签发时固化 tokenVersion；banned 一并带入（正常路径恒 false）
+          tokenVersion: user.tokenVersion,
+          banned: user.banned,
         }
       },
     }),
@@ -130,6 +142,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.name = user.name
         token.role = (user as Record<string, unknown>).role as string
         token.isEmailVerified = (user as Record<string, unknown>).emailVerified as boolean
+        // 固化签发时的 tokenVersion / banned（改密码 / 封禁即与服务端失配 → 吊销）
+        const fresh = user as Record<string, unknown>
+        token.version = typeof fresh.tokenVersion === "number" ? fresh.tokenVersion : undefined
+        token.banned = fresh.banned === true
+      }
+      // 会话吊销：每次会话读取都会走到这里（与 session callback 的 DB 读取同缓存口径）。
+      // - banned：封禁立即踢出（含部署前签发的老令牌）
+      // - tokenVersion：改密码后既有会话全部失效（改密处 tokenVersion 自增）
+      // 数据库不可达时（离线回退拿不到记录）fail-open 保持既有会话，不因校验异常把全站登出。
+      if (!user && token.id) {
+        let dbUser = null as Awaited<ReturnType<typeof getCachedUser>> | null
+        try {
+          dbUser = await getCachedUser(token.id as string)
+        } catch {
+          dbUser = null
+        }
+        if (dbUser && shouldRevokeSession({ tokenVersion: token.version, tokenBanned: token.banned, dbUser })) {
+          return null // 吊销：清理 cookie，等价强制登出
+        }
       }
       // 用户更新后刷新 session
       if (trigger === "update" && session) {

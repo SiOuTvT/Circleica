@@ -6,6 +6,7 @@ import { ValidationError, ForbiddenError, RateLimitError } from "@/lib/errors"
 import crypto from "crypto"
 import { checkRateLimit, rateLimits } from "@/lib/rate-limit"
 import { assertSetupAuthorized } from "@/lib/setup-token"
+import { sanitizeImage } from "@/lib/image-sanitize"
 
 const MAX_SIZE = 2 * 1024 * 1024 // 2MB
 // SVG 已移除 — 可嵌入脚本导致 XSS
@@ -45,7 +46,10 @@ export const POST = withHandler(async (req) => {
   await mkdir(uploadDir, { recursive: true })
 
   const buffer = Buffer.from(await file.arrayBuffer())
-  await writeFile(path.join(uploadDir, filename), buffer)
+
+  // 服务端消毒：剥离 EXIF/恶意元数据（站点 Logo 与公共上传同口径，不信任客户端字节）
+  const sanitized = await sanitizeImage(buffer, file.type)
+  await writeFile(path.join(uploadDir, filename), sanitized.buffer)
 
   const url = `/uploads/site/${filename}`
   return json({ url })

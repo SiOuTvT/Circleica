@@ -432,7 +432,7 @@ export const adminUserRepo = {
         where,
         orderBy: { createdAt: "desc" },
         skip, take: limit,
-        select: { id: true, serialId: true, username: true, email: true, avatar: true, role: true, createdAt: true, _count: { select: { comments: true, favorites: true, forumPosts: true } } },
+        select: { id: true, serialId: true, username: true, email: true, avatar: true, role: true, banned: true, createdAt: true, _count: { select: { comments: true, favorites: true, forumPosts: true } } },
       }),
       prisma.user.count({ where }),
     ])
@@ -440,7 +440,7 @@ export const adminUserRepo = {
   findById(id: string) {
     return prisma.user.findUnique({
       where: { id },
-      select: { id: true, serialId: true, username: true, email: true, avatar: true, bio: true, role: true, createdAt: true, _count: { select: { comments: true, favorites: true, forumPosts: true, checkIns: true } } },
+      select: { id: true, serialId: true, username: true, email: true, avatar: true, bio: true, role: true, banned: true, banReason: true, createdAt: true, _count: { select: { comments: true, favorites: true, forumPosts: true, checkIns: true } } },
     })
   },
   findBasic(id: string) {

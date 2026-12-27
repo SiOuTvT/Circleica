@@ -16,6 +16,8 @@
     "test:e2e": "npx playwright test",
     "test:e2e:ui": "npx playwright test --ui",
     "db:backfill-slugs": "tsx scripts/backfill-archive-slugs.ts",
+    "db:backfill-search-vector": "tsx scripts/backfill-search-vector.ts",
+    "db:reconcile-counters": "tsx scripts/reconcile-counters.ts",
     "theme:export": "tsx scripts/export-theme.ts",
     "theme:export:sql": "psql -d circleica -f scripts/export-theme.sql",
     "galvelica:backfill": "tsx scripts/backfill-galvelica.ts",

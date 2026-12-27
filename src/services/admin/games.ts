@@ -4,7 +4,7 @@
  */
 
 import { adminGameRepo, adminReviewRepo } from "@/repositories/admin"
-import { NotFoundError, ValidationError } from "@/lib/errors"
+import { NotFoundError, ValidationError, ConflictError } from "@/lib/errors"
 import type { Prisma, GameStatus } from "@/generated/prisma/client"
 import { prisma } from "@/lib/prisma"
 import { logAudit } from "@/lib/audit-log"
@@ -111,6 +111,27 @@ function formatLogContent(content: string): string {
   return oneLine.length > 40 ? `${oneLine.slice(0, 40)}…` : oneLine
 }
 
+/**
+ * VNDB ID 唯一性预检（非空 vndbId 全库唯一，迁移 20261227200000 部分唯一索引兜底）。
+ * 空字符串视为「未关联 VNDB」，不查重；在写入前给出可读错误，避免裸 P2002。
+ * excludeGameId：更新自身时排除自己，避免「未改动 vndbId 却报冲突」。
+ */
+async function assertVndbIdUnique(
+  tx: Prisma.TransactionClient,
+  vndbId: string,
+  excludeGameId?: string,
+): Promise<void> {
+  const id = vndbId.trim()
+  if (!id) return
+  const dup = await tx.game.findFirst({
+    where: { vndbId: id, ...(excludeGameId ? { id: { not: excludeGameId } } : {}) },
+    select: { id: true, title: true },
+  })
+  if (dup) {
+    throw new ConflictError(`VNDB ID ${id} 已被游戏《${dup.title}》占用，请先核对是否重复录入`)
+  }
+}
+
 export const adminGameService = {
   getPaginated(page: number, limit?: number, search?: string) { return adminGameRepo.findPaginated(page, limit ?? 20, search) },
 
@@ -121,6 +142,8 @@ export const adminGameService = {
 
     let createdNewCreators = false
     const game = await prisma.$transaction(async (tx) => {
+      // vndbId 唯一性预检：非空 vndbId 全库唯一（迁移部分唯一索引兜底）
+      await assertVndbIdUnique(tx, data.vndbId ? String(data.vndbId).trim() : "")
       const created = await tx.game.create({
         data: {
           title: String(data.title).trim(),
@@ -252,10 +275,14 @@ export const adminGameService = {
         "gameDuration", "englishName", "aliases", "rejectReason"]
       const safe: Record<string, unknown> = {}
       for (const k of ALLOWED) { if (k in data) safe[k] = data[k] }
+      // vndbId 归一：空串统一存空串（列 NOT NULL），仅 trim；唯一性由部分唯一索引 + 预检双保险
+      if (typeof safe.vndbId === "string") safe.vndbId = safe.vndbId.trim()
       // releaseDate 可能是 "YYYY-MM-DD" 纯日期字符串，Prisma 需要完整 ISO-8601 DateTime
       if (typeof safe.releaseDate === "string" && safe.releaseDate) {
         safe.releaseDate = new Date(safe.releaseDate + "T00:00:00.000Z")
       }
+      // vndbId 唯一性预检（排除自身，避免未改动 vndbId 却误报冲突）
+      await assertVndbIdUnique(tx, typeof safe.vndbId === "string" ? safe.vndbId : "", id)
       changedFields = Object.keys(safe)
         .filter((k) => JSON.stringify(safe[k]) !== JSON.stringify(prev[k]))
         .join(",")

@@ -64,6 +64,11 @@ model User {
   role              UserRole                 @default(USER)
   emailVerified     Boolean                  @default(false)
   emailVerifiedAt   DateTime?
+  // 会话吊销：banned = 管理员封禁（登录与既有会话全部失效）；tokenVersion = 密码变更计数，
+  // JWT 内携带签发时的版本号，版本不一致即吊销会话。仅服务器侧校验，UX 对普通用户无感。
+  banned            Boolean                  @default(false)
+  banReason         String?
+  tokenVersion      Int                      @default(1)
   faveGameId        String?
   createdAt         DateTime                 @default(now())
   avatarFrame       AvatarFrame?             @relation(fields: [avatarFrameId], references: [id], onDelete: SetNull)
@@ -497,14 +502,16 @@ model GameLog {
 }
 
 model AuditLog {
-  id        String   @id @default(cuid())
-  userId    String
+  id        String    @id @default(cuid())
+  // 可空：用户被删除时置 NULL（onDelete: SetNull），审计轨迹照常保留。
+  // 迁移 20261227200000_data_integrity 把原 Cascade 改为 SetNull。
+  userId    String?
   action    String
-  target    String   @default("")
-  detail    String   @default("")
-  ip        String   @default("")
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  target    String    @default("")
+  detail    String    @default("")
+  ip        String    @default("")
+  createdAt DateTime  @default(now())
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([action])

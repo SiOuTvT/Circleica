@@ -282,7 +282,8 @@ export const authService = {
     if (!record || record.usedAt || record.expiresAt < new Date()) throw new ValidationError("令牌无效或已过期")
     const hashed = await bcrypt.hash(password, 12)
     await prisma.$transaction([
-      prisma.user.update({ where: { id: record.userId }, data: { password: hashed } }),
+      // 重置密码同样吊销既有会话（与 updateProfile 改密同口径）
+      prisma.user.update({ where: { id: record.userId }, data: { password: hashed, tokenVersion: { increment: 1 } } }),
       prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
     ])
     return { success: true }
@@ -348,6 +349,8 @@ export const userService = {
       const pwErr = validatePassword(String(raw.newPassword))
       if (pwErr) throw new ValidationError(pwErr)
       data.password = await bcrypt.hash(String(raw.newPassword), 12)
+      // 改密码即吊销所有既有会话（JWT 内 version 与服务端失配 → 强制重登）
+      data.tokenVersion = { increment: 1 }
     }
 
     const result = await userRepo.updateProfile(userId, data)
